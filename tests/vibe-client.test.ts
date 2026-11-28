@@ -655,8 +655,11 @@ describe("VibeMapClient", () => {
       const err = await client.submitCodeMap("proj-1", {}).catch((e: Error) => e);
       expect(err).toBeInstanceOf(Error);
       const msg = (err as Error).message;
-      expect(msg).toContain("needs the Starter plan");
-      expect(msg).toContain("https://vibemap.ai/pricing");
+      expect(msg).toBe(
+        "Plan upgrade required: Editing pages over the API needs the Starter plan. " +
+          "Upgrade your plan at https://vibemap.ai/pricing to use this."
+      );
+      expect(msg).not.toContain("..");
     });
 
     it("still says an upgrade is needed when the body has no message", async () => {
@@ -668,8 +671,9 @@ describe("VibeMapClient", () => {
 
       const err = await client.submitCodeMap("proj-1", {}).catch((e: Error) => e);
       const msg = (err as Error).message;
-      expect(msg).toContain("Plan upgrade required");
-      expect(msg).toContain("https://vibemap.ai/pricing");
+      expect(msg).toBe(
+        "Plan upgrade required. Upgrade your plan at https://vibemap.ai/pricing to use this."
+      );
     });
 
     it("uses requiredPlan and upgradeUrl when the body provides them", async () => {
@@ -687,7 +691,7 @@ describe("VibeMapClient", () => {
 
       const err = await client.submitCodeMap("proj-1", {}).catch((e: Error) => e);
       const msg = (err as Error).message;
-      expect(msg).toContain("Required plan: Starter");
+      expect(msg).toContain("Not available on your plan. Required plan: Starter.");
       expect(msg).toContain("https://example.test/upgrade");
       expect(msg).not.toContain("vibemap.ai/pricing");
     });

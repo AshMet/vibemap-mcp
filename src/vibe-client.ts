@@ -91,8 +91,10 @@ function buildErrorMessage(
   const label = asNonEmptyString(body.error) ?? "Plan upgrade required";
   // `message` already names the plan; only repeat the label when it adds context.
   const lead = text === label || text.toLowerCase().includes("upgrade") ? text : `${label}: ${text}`;
+  // Join with ". " unless the text already ends a sentence.
+  const sentence = /[.!?]$/.test(lead.trimEnd()) ? lead.trimEnd() : `${lead.trimEnd()}.`;
   const need = required && !text.includes(required) ? ` Required plan: ${required}.` : "";
-  return `${lead}${need} Upgrade your plan at ${upgradeUrl} to use this.`;
+  return `${sentence}${need} Upgrade your plan at ${upgradeUrl} to use this.`;
 }
 
 // ─── Status types that match the real backend schemas ────────────────────────
