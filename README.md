@@ -111,7 +111,7 @@ The server exposes **56 tools** via the `vibemap_` prefix.
 
 | Tool | Description |
 |---|---|
-| `vibemap_agent` | Drive VibeMap's full conversational agent for one turn (same brain as the in-app chat). Metered — uses VibeMap tokens. Destructive turns return a plan + `operationId` to approve in a second call; long generations run in the background (poll `get_generation_status`) |
+| `vibemap_agent` | Drive VibeMap's full conversational agent for one turn (same brain as the in-app chat). Metered — uses VibeMap tokens. Destructive turns return a plan + `operationId` to approve in a second call; long generations run in the background (poll `get_generation_status`). Optional `refs` point the agent at specific features, pages, files, etc. (context only) |
 
 **Features**
 

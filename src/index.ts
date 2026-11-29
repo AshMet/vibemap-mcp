@@ -219,6 +219,33 @@ const AgentSchema = ProjectIdSchema.extend({
     .optional()
     .describe("Approve a specific pending operation returned by an earlier confirmationRequired reply"),
   approve: z.boolean().optional().describe("Approve the latest pending operation without quoting its id"),
+  refs: z
+    .array(
+      z
+        .object({
+          kind: z.enum([
+            "project",
+            "feature",
+            "user_story",
+            "acceptance_criterion",
+            "page",
+            "section",
+            "element",
+            "persona",
+            "schema_table",
+            "analytics_event",
+            "code_file",
+            "code_unit",
+          ]),
+          id: z.string().optional(),
+          path: z.string().optional(),
+          nodeId: z.string().optional(),
+        })
+        .strict()
+    )
+    .max(20)
+    .optional()
+    .describe("Things in the project to point the agent at (context only)"),
 }).refine((v) => Boolean(v.message) || Boolean(v.approveOperationId) || v.approve === true, {
   message: "message is required unless approving a pending operation (approveOperationId / approve)",
 });
@@ -932,6 +959,7 @@ export async function handleCallTool(request: CallToolRequest) {
           sessionId: parsed.sessionId,
           approveOperationId: parsed.approveOperationId,
           approve: parsed.approve,
+          refs: parsed.refs,
         });
         const clean = stripFields(result, GLOBAL_STRIP);
         return { content: [{ type: "text", text: JSON.stringify(clean, null, 2) }] };

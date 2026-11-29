@@ -570,6 +570,20 @@ describe("VibeMapClient", () => {
     expect(capturedBody.approveOperationId).toBe("op-123");
   });
 
+  it("forwards refs in the request body", async () => {
+    let capturedBody: any;
+    server.use(
+      http.post(`${baseUrl}/api/mcp/agent`, async ({ request }) => {
+        capturedBody = await request.json();
+        return HttpResponse.json({ success: true, response: "ok" });
+      })
+    );
+
+    const refs = [{ kind: "code_file" as const, path: "app/page.tsx" }];
+    await client.agent("proj-1", "explain", { refs });
+    expect(capturedBody.refs).toEqual(refs);
+  });
+
   it("propagates server errors from the agent route", async () => {
     server.use(
       http.post(`${baseUrl}/api/mcp/agent`, () => {
