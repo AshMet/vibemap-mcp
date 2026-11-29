@@ -621,6 +621,45 @@ describe("MCP Tools", () => {
       expect(opts.approveOperationId).toBe("op-123");
     });
 
+    it("passes refs through to the client", async () => {
+      stableMockClient.agent.mockResolvedValue({ success: true, response: "ok" });
+      const refs = [
+        { kind: "feature", id: "11111111-1111-4111-8111-111111111111" },
+        { kind: "code_file", path: "app/page.tsx" },
+        { kind: "code_unit", nodeId: "node-1" },
+      ];
+
+      await handleCallTool(
+        makeRequest("vibemap_agent", { projectId: "proj-1", message: "explain these", refs })
+      );
+
+      expect(stableMockClient.agent.mock.calls[0][2].refs).toEqual(refs);
+    });
+
+    it("rejects an unknown ref kind, an extra ref key, and more than 20 refs", async () => {
+      const bad = [
+        [{ kind: "bogus", id: "x" }],
+        [{ kind: "feature", id: "x", label: "forged" }],
+        Array.from({ length: 21 }, () => ({ kind: "feature", id: "x" })),
+      ];
+      for (const refs of bad) {
+        await expect(
+          handleCallTool(makeRequest("vibemap_agent", { projectId: "proj-1", message: "hi", refs }))
+        ).rejects.toThrow(McpError);
+      }
+    });
+
+    it("advertises refs on the tool schema with the same kinds the handler accepts", async () => {
+      const { tools } = await handleListTools();
+      const agent = tools.find((t) => t.name === "vibemap_agent");
+      const refs = (agent?.inputSchema as { properties: Record<string, unknown> }).properties.refs as {
+        maxItems: number;
+        items: { properties: { kind: { enum: string[] } } };
+      };
+      expect(refs.maxItems).toBe(20);
+      expect(refs.items.properties.kind.enum).toHaveLength(12);
+    });
+
     it("throws on missing projectId", async () => {
       await expect(handleCallTool(makeRequest("vibemap_agent", { message: "hi" }))).rejects.toThrow(
         McpError

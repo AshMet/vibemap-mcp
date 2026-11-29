@@ -287,6 +287,30 @@ export interface AgentOptions {
   approveOperationId?: string;
   /** Approve the latest pending operation without quoting its id. */
   approve?: boolean;
+  /** Entities to point the agent at; context only, never changes the thread. */
+  refs?: AgentRef[];
+}
+
+export interface AgentRef {
+  kind:
+    | "project"
+    | "feature"
+    | "user_story"
+    | "acceptance_criterion"
+    | "page"
+    | "section"
+    | "element"
+    | "persona"
+    | "schema_table"
+    | "analytics_event"
+    | "code_file"
+    | "code_unit";
+  /** Entity uuid; not used for code_file / code_unit. */
+  id?: string;
+  /** code_file: the file path as the project's Code page lists it. */
+  path?: string;
+  /** code_unit: a node id from the project's code map. */
+  nodeId?: string;
 }
 
 export interface AgentResult {
@@ -639,6 +663,7 @@ export class VibeMapClient {
           sessionId: opts.sessionId,
           approveOperationId: opts.approveOperationId,
           approve: opts.approve,
+          refs: opts.refs,
         }),
       },
       120000
