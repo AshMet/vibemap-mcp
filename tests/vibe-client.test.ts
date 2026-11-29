@@ -637,6 +637,93 @@ describe("VibeMapClient", () => {
     });
   });
 
+  // ── Plan-upgrade (402) errors ────────────────────────────────────────────────
+
+  describe("402 plan upgrade errors", () => {
+    it("surfaces the message and the upgrade URL, not just the bare label", async () => {
+      server.use(
+        http.post(`${baseUrl}/api/mcp/code-map`, () =>
+          HttpResponse.json({
+              error: "Plan upgrade required",
+              message: "Editing pages over the API needs the Starter plan.",
+              currentPlan: "free",
+              code: "PLAN_UPGRADE_REQUIRED",
+            }, { status: 402 })
+        )
+      );
+
+      const err = await client.submitCodeMap("proj-1", {}).catch((e: Error) => e);
+      expect(err).toBeInstanceOf(Error);
+      const msg = (err as Error).message;
+      expect(msg).toBe(
+        "Plan upgrade required: Editing pages over the API needs the Starter plan. " +
+          "Upgrade your plan at https://vibemap.ai/pricing to use this."
+      );
+      expect(msg).not.toContain("..");
+    });
+
+    it("still says an upgrade is needed when the body has no message", async () => {
+      server.use(
+        http.post(`${baseUrl}/api/mcp/code-map`, () =>
+          HttpResponse.json({ error: "Plan upgrade required", code: "PLAN_UPGRADE_REQUIRED" }, { status: 402 })
+        )
+      );
+
+      const err = await client.submitCodeMap("proj-1", {}).catch((e: Error) => e);
+      const msg = (err as Error).message;
+      expect(msg).toBe(
+        "Plan upgrade required. Upgrade your plan at https://vibemap.ai/pricing to use this."
+      );
+    });
+
+    it("uses requiredPlan and upgradeUrl when the body provides them", async () => {
+      server.use(
+        http.post(`${baseUrl}/api/mcp/code-map`, () =>
+          HttpResponse.json({
+              error: "Plan upgrade required",
+              message: "Not available on your plan.",
+              requiredPlan: "Starter",
+              upgradeUrl: "https://example.test/upgrade",
+              code: "PLAN_UPGRADE_REQUIRED",
+            }, { status: 402 })
+        )
+      );
+
+      const err = await client.submitCodeMap("proj-1", {}).catch((e: Error) => e);
+      const msg = (err as Error).message;
+      expect(msg).toContain("Not available on your plan. Required plan: Starter.");
+      expect(msg).toContain("https://example.test/upgrade");
+      expect(msg).not.toContain("vibemap.ai/pricing");
+    });
+
+    it("adds no upgrade advice to a non-plan 402 (token budget)", async () => {
+      server.use(
+        http.post(`${baseUrl}/api/mcp/code-map`, () =>
+          HttpResponse.json({ error: "Token budget exceeded", code: "TOKEN_BUDGET_EXCEEDED" }, { status: 402 })
+        )
+      );
+
+      await expect(client.submitCodeMap("proj-1", {})).rejects.toThrow(/^Token budget exceeded$/);
+    });
+
+    it("prefers `message` over `error` on any failure, and falls back to `error`", async () => {
+      server.use(
+        http.post(`${baseUrl}/api/mcp/code-map`, () =>
+          HttpResponse.json({ error: "Forbidden", message: "You are not a member." }, { status: 403 })
+        )
+      );
+
+      await expect(client.submitCodeMap("proj-1", {})).rejects.toThrow(/^You are not a member\.$/);
+      server.use(
+        http.post(`${baseUrl}/api/mcp/code-map`, () =>
+          HttpResponse.json({ error: "Something broke" }, { status: 500 })
+        )
+      );
+
+      await expect(client.submitCodeMap("proj-1", {})).rejects.toThrow(/^Something broke$/);
+    });
+  });
+
   // ── mcp-error-detail-swallowed ───────────────────────────────────────────────
   //
   // The backend's API routes put the actionable validation detail in a

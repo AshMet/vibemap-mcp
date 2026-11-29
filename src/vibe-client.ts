@@ -57,6 +57,46 @@ function withErrorDetail(message: string, errorBody: Record<string, unknown>): s
   return detail ? `${message} (${detail})` : message;
 }
 
+// ─── Plan-upgrade (402) rendering ──────────────────────────────────────────
+//
+// Plan-gated writes answer 402 with `code: "PLAN_UPGRADE_REQUIRED"`, a short
+// `error` label ("Plan upgrade required") and a `message` sentence that names
+// the plan needed. Reading only `error` showed agents a bare label with no
+// plan and no next step, so the message is preferred and an upgrade pointer is
+// added. Other 402s (e.g. an exhausted token budget) carry their own `code` and
+// are left to speak for themselves.
+
+const DEFAULT_UPGRADE_URL = "https://vibemap.ai/pricing";
+
+function asNonEmptyString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() !== "" ? value : undefined;
+}
+
+function buildErrorMessage(
+  response: { status: number; statusText: string },
+  body: Record<string, unknown>
+): string {
+  const text =
+    asNonEmptyString(body.message) ??
+    asNonEmptyString(body.error) ??
+    asNonEmptyString(response.statusText) ??
+    `HTTP ${response.status}`;
+
+  const code = asNonEmptyString(body.code);
+  const needsUpgrade = code === "PLAN_UPGRADE_REQUIRED" || (response.status === 402 && !code);
+  if (!needsUpgrade) return text;
+
+  const required = asNonEmptyString(body.requiredPlan);
+  const upgradeUrl = asNonEmptyString(body.upgradeUrl) ?? DEFAULT_UPGRADE_URL;
+  const label = asNonEmptyString(body.error) ?? "Plan upgrade required";
+  // `message` already names the plan; only repeat the label when it adds context.
+  const lead = text === label || text.toLowerCase().includes("upgrade") ? text : `${label}: ${text}`;
+  // Join with ". " unless the text already ends a sentence.
+  const sentence = /[.!?]$/.test(lead.trimEnd()) ? lead.trimEnd() : `${lead.trimEnd()}.`;
+  const need = required && !text.includes(required) ? ` Required plan: ${required}.` : "";
+  return `${sentence}${need} Upgrade your plan at ${upgradeUrl} to use this.`;
+}
+
 // ─── Status types that match the real backend schemas ────────────────────────
 
 export type FeatureStatus = "draft" | "open" | "in_progress" | "completed";
@@ -363,8 +403,7 @@ export class VibeMapClient {
       if (!response.ok) {
         const errorBody = await response.json().catch(() => ({ error: response.statusText }));
         const body = errorBody as Record<string, unknown>;
-        const message = (body.error as string) || `HTTP ${response.status}`;
-        const fullMessage = withErrorDetail(message, body);
+        const fullMessage = withErrorDetail(buildErrorMessage(response, body), body);
         // A bare "Unauthorized" is the most confusing failure this server can
         // produce: it names neither the host that rejected the key nor the reason.
         // Tokens are per-instance, so a key issued by a local VibeMap fails against
