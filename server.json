@@ -19,7 +19,7 @@
       "environmentVariables": [
         {
           "name": "VIBEMAP_API_KEY",
-          "description": "API key from vibemap.ai -> Account -> Developer (Pro plan or higher)",
+          "description": "API key from vibemap.ai -> Account -> Developer (available on every plan, including Free)",
           "isRequired": true,
           "isSecret": true
         },
