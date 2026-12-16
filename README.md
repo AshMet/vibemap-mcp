@@ -85,7 +85,7 @@ Same format as Cursor. Add to your Windsurf MCP settings file and restart.
 
 ## Tools
 
-The server exposes **56 tools** via the `vibemap_` prefix.
+The server exposes **57 tools** via the `vibemap_` prefix.
 
 **Projects & context**
 
