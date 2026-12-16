@@ -19,6 +19,7 @@ const client = {
   blockCriterion: vi.fn(),
   getAnswers: vi.fn(),
   getSpecDelta: vi.fn(),
+  searchSpec: vi.fn(),
   getReleaseWorkList: vi.fn(),
   getReleaseDiff: vi.fn(),
   proposeSpecChange: vi.fn(),
@@ -194,6 +195,11 @@ describe("the other new tools dispatch to the client", () => {
     expect(client.getAnswers).toHaveBeenCalledWith("c1", "2026-10-12T00:00:00Z");
     await call("vibemap_get_spec_delta", { projectId: "p1", sinceSeq: 0 });
     expect(client.getSpecDelta).toHaveBeenCalledWith("p1", 0, undefined);
+    await call("vibemap_search_spec", { projectId: "p1", query: "login", types: ["page"] });
+    expect(client.searchSpec).toHaveBeenCalledWith("p1", "login", ["page"], undefined);
+    await expect(
+      call("vibemap_search_spec", { projectId: "p1", query: "x", types: ["bogus"] })
+    ).rejects.toThrow();
     await call("vibemap_get_release_work_list", { releaseId: "r1" });
     expect(client.getReleaseWorkList).toHaveBeenCalledWith("r1");
     await call("vibemap_get_release_diff", { releaseId: "r1" });

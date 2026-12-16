@@ -166,6 +166,7 @@ The server exposes **56 tools** via the `vibemap_` prefix.
 |---|---|
 | `vibemap_list_changesets` | List changesets (your writes + history) with op counts; `includeOps` for diffs, `sinceSeq` as a cursor |
 | `vibemap_get_spec_delta` | What changed in the spec since a sequence number, and which criteria that affects |
+| `vibemap_search_spec` | Find features, stories, criteria, pages and tables by code, name or meaning (exact matches first) |
 | `vibemap_get_release_work_list` | A release's work grouped as new, modified and removed (with the code paths to delete) |
 | `vibemap_get_release_diff` | A release's raw diff against its baseline |
 | `vibemap_sync_changes` | Report changed paths since the last sync so VibeMap can flag spec drift |

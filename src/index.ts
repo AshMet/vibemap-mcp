@@ -573,6 +573,15 @@ const GetSpecDeltaSchema = ProjectIdSchema.extend({
   limit: z.number().int().min(1).max(200).optional(),
 });
 
+const SearchSpecSchema = ProjectIdSchema.extend({
+  query: z.string().min(1).max(200),
+  types: z
+    .array(z.enum(["feature", "user_story", "acceptance_criterion", "page", "schema_table"]))
+    .min(1)
+    .optional(),
+  limit: z.number().int().min(1).max(25).optional(),
+});
+
 const ReleaseIdSchema = z.object({
   releaseId: z.string().min(1, "releaseId is required"),
 });
@@ -1559,6 +1568,19 @@ export async function handleCallTool(request: CallToolRequest) {
         const parsed = GetSpecDeltaSchema.parse(args);
         const client = getVibeClient();
         const result = await client.getSpecDelta(parsed.projectId, parsed.sinceSeq, parsed.limit);
+        return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+      }
+
+      // ── vibemap_search_spec ────────────────────────────────────────────────
+      case "vibemap_search_spec": {
+        const parsed = SearchSpecSchema.parse(args);
+        const client = getVibeClient();
+        const result = await client.searchSpec(
+          parsed.projectId,
+          parsed.query,
+          parsed.types,
+          parsed.limit
+        );
         return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
       }
 
