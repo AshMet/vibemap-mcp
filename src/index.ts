@@ -574,7 +574,7 @@ const GetSpecDeltaSchema = ProjectIdSchema.extend({
 });
 
 const SearchSpecSchema = ProjectIdSchema.extend({
-  query: z.string().min(1).max(200),
+  query: z.string().trim().min(1).max(200),
   types: z
     .array(z.enum(["feature", "user_story", "acceptance_criterion", "page", "schema_table"]))
     .min(1)

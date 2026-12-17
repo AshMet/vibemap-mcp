@@ -200,6 +200,7 @@ describe("the other new tools dispatch to the client", () => {
     await expect(
       call("vibemap_search_spec", { projectId: "p1", query: "x", types: ["bogus"] })
     ).rejects.toThrow();
+    await expect(call("vibemap_search_spec", { projectId: "p1", query: "   " })).rejects.toThrow();
     await call("vibemap_get_release_work_list", { releaseId: "r1" });
     expect(client.getReleaseWorkList).toHaveBeenCalledWith("r1");
     await call("vibemap_get_release_diff", { releaseId: "r1" });
