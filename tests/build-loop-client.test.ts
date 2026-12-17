@@ -143,6 +143,19 @@ describe("routes", () => {
     expect(q.get("limit")).toBe("10");
   });
 
+  it("searchSpec sends comma-joined types and omits empty ones", async () => {
+    const seen = capture("get", "/api/mcp/spec-search");
+    await client.searchSpec("p1", "login", ["feature", "page"], 5);
+    const q = new URL(seen.url).searchParams;
+    expect(q.get("projectId")).toBe("p1");
+    expect(q.get("query")).toBe("login");
+    expect(q.get("types")).toBe("feature,page");
+    expect(q.get("limit")).toBe("5");
+    const seen2 = capture("get", "/api/mcp/spec-search");
+    await client.searchSpec("p1", "login");
+    expect(new URL(seen2.url).searchParams.has("types")).toBe(false);
+  });
+
   it("release work list and diff routes", async () => {
     const a = capture("get", "/api/mcp/releases/r1/work-list");
     const b = capture("get", "/api/mcp/releases/r1/diff");

@@ -1016,6 +1016,29 @@ export const TOOL_DEFINITIONS: Tool[] = [
     },
   },
   {
+    name: "vibemap_search_spec",
+    description:
+      "Find spec entities in one project by code, name or meaning. Exact codes and name matches come first, then semantically similar items. Returns codes you can pass to the other tools. May be unavailable on some accounts (it then returns not found).",
+    annotations: { readOnlyHint: true, destructiveHint: false },
+    inputSchema: {
+      type: "object",
+      required: ["projectId", "query"],
+      properties: {
+        projectId: { type: "string" },
+        query: { type: "string", description: "Text to search for (1-200 characters)" },
+        types: {
+          type: "array",
+          items: {
+            type: "string",
+            enum: ["feature", "user_story", "acceptance_criterion", "page", "schema_table"],
+          },
+          description: "Restrict results to these entity types (default: all)",
+        },
+        limit: { type: "number", description: "Max results (1-25, default 10)" },
+      },
+    },
+  },
+  {
     name: "vibemap_get_release_work_list",
     description:
       "Get a release's work list grouped as `new`, `modified` and `removed`. Each item has its material field changes, the commit it was last built at and its code paths. For removed items the code paths are the files to delete. Needs a plan with release management.",
