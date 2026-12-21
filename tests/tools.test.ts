@@ -161,6 +161,7 @@ describe("MCP Tools", () => {
     "vibemap_ask_user",
     "vibemap_get_answers",
     "vibemap_get_spec_delta",
+    "vibemap_search_spec",
     "vibemap_get_release_work_list",
     "vibemap_get_release_diff",
     "vibemap_propose_spec_change",

@@ -1004,6 +1004,23 @@ export class VibeMapClient {
     );
   }
 
+  /** Find spec entities by code, name or meaning within one project. */
+  async searchSpec(
+    projectId: string,
+    query: string,
+    types?: string[],
+    limit?: number
+  ): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>(
+      `/api/mcp/spec-search${this.buildQuery({
+        projectId,
+        query,
+        types: types && types.length > 0 ? types.join(",") : undefined,
+        limit,
+      })}`
+    );
+  }
+
   async getReleaseWorkList(releaseId: string): Promise<Record<string, unknown>> {
     return this.request<Record<string, unknown>>(`/api/mcp/releases/${releaseId}/work-list`);
   }
