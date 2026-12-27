@@ -59,6 +59,15 @@ const Uuid = z
   .string()
   .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "must be a UUID");
 
+/** An object that refuses unknown keys by name, instead of silently dropping them. */
+const strictFields = <T extends z.ZodRawShape>(shape: T) =>
+  z.strictObject(shape, {
+    error: (issue) =>
+      issue.code === "unrecognized_keys"
+        ? `unknown key ${issue.keys.map((k) => `"${k}"`).join(", ")}; valid keys: ${Object.keys(shape).join(", ")}`
+        : undefined,
+  });
+
 const CreateProjectSchema = z.object({
   name: z.string().min(3, "Project name must be at least 3 characters").max(100),
   description: z
@@ -109,7 +118,7 @@ const UpdateProjectSummarySchema = z.object({
 
 const StrArr = z.array(z.string());
 
-const CreatePersonaSchema = ProjectIdSchema.extend({
+const PERSONA_SHAPE = {
   name: z.string().min(1, "name is required").describe("Persona's first name"),
   userRole: z
     .string()
@@ -117,77 +126,60 @@ const CreatePersonaSchema = ProjectIdSchema.extend({
     .describe("Canonical role this persona represents (e.g. 'admin', 'diver'); referenced by stories"),
   tagline: z.string().optional().describe("Brief one-line descriptor"),
   avatarDescription: z.string().optional().describe("Brief visual description"),
-  demographics: z
-    .object({
-      ageRange: z.string().optional(),
-      gender: z.string().optional(),
-      location: z.string().optional(),
-      education: z.string().optional(),
-      incomeLevel: z.string().optional(),
-      occupation: z.string().optional(),
-      familyStructure: z.string().optional(),
-    })
-    .partial()
-    .optional(),
-  psychographics: z
-    .object({
-      values: StrArr.optional(),
-      personalityTraits: StrArr.optional(),
-      motivations: StrArr.optional(),
-      aspirations: StrArr.optional(),
-    })
-    .partial()
-    .optional(),
-  goalsAndNeeds: z
-    .object({
-      primaryObjectives: StrArr.optional(),
-      problemsToSolve: StrArr.optional(),
-      functionalNeeds: StrArr.optional(),
-      emotionalNeeds: StrArr.optional(),
-    })
-    .partial()
-    .optional(),
-  painPoints: z
-    .object({
-      currentChallenges: StrArr.optional(),
-      barriers: StrArr.optional(),
-      skillGaps: StrArr.optional(),
-    })
-    .partial()
-    .optional(),
-  productSpecific: z
-    .object({
-      featurePriorities: StrArr.optional(),
-      primaryUseCases: StrArr.optional(),
-      technicalProficiency: z.string().optional(),
-      priceSensitivity: z.string().optional(),
-    })
-    .partial()
-    .optional(),
-  communicationPreferences: z
-    .object({
-      contentPreferences: StrArr.optional(),
-      messagingResponse: z.string().optional(),
-    })
-    .partial()
-    .optional(),
-  narrative: z
-    .object({
-      quote: z.string().optional(),
-      keyFrustrations: z.string().optional(),
-    })
-    .partial()
-    .optional(),
-});
+  demographics: strictFields({
+    ageRange: z.string().optional(),
+    gender: z.string().optional(),
+    location: z.string().optional(),
+    education: z.string().optional(),
+    incomeLevel: z.string().optional(),
+    occupation: z.string().optional(),
+    familyStructure: z.string().optional(),
+  }).optional(),
+  psychographics: strictFields({
+    values: StrArr.optional(),
+    personalityTraits: StrArr.optional(),
+    motivations: StrArr.optional(),
+    aspirations: StrArr.optional(),
+  }).optional(),
+  goalsAndNeeds: strictFields({
+    primaryObjectives: StrArr.optional(),
+    problemsToSolve: StrArr.optional(),
+    functionalNeeds: StrArr.optional(),
+    emotionalNeeds: StrArr.optional(),
+  }).optional(),
+  painPoints: strictFields({
+    currentChallenges: StrArr.optional(),
+    barriers: StrArr.optional(),
+    skillGaps: StrArr.optional(),
+  }).optional(),
+  productSpecific: strictFields({
+    featurePriorities: StrArr.optional(),
+    primaryUseCases: StrArr.optional(),
+    technicalProficiency: z.string().optional(),
+    priceSensitivity: z.string().optional(),
+  }).optional(),
+  communicationPreferences: strictFields({
+    contentPreferences: StrArr.optional(),
+    messagingResponse: z.string().optional(),
+  }).optional(),
+  narrative: strictFields({
+    quote: z.string().optional(),
+    keyFrustrations: z.string().optional(),
+  }).optional(),
+};
 
-// Same fields as create, all optional. Strict, so a misspelled field is an error.
-const UpdatePersonaSchema = CreatePersonaSchema.omit({ projectId: true })
-  .partial()
-  .extend({ personaId: Uuid })
-  .strict()
-  .refine(({ personaId: _id, ...content }) => omitEmpty(content) !== undefined, {
-    message: "send at least one persona field",
-  });
+const CreatePersonaSchema = strictFields({ ...ProjectIdSchema.shape, ...PERSONA_SHAPE });
+
+// Same fields as create, all optional.
+const UpdatePersonaSchema = strictFields({
+  personaId: Uuid,
+  ...PERSONA_SHAPE,
+  name: PERSONA_SHAPE.name.optional(),
+}).refine(({ personaId: _id, ...content }) => omitEmpty(content) !== undefined, {
+  message: "send at least one persona field",
+  // Not beside an unknown key: the block it was in then looks empty.
+  when: (payload) => payload.issues.length === 0,
+});
 
 const CreatePageSchema = ProjectIdSchema.extend({
   name: z.string().min(1, "name is required").describe("Page name (e.g. 'Dashboard')"),
@@ -204,7 +196,7 @@ const CreatePageSchema = ProjectIdSchema.extend({
 // SchemaJSON. v1 is schema-only (tables → columns → relationships); access rules
 // stay with the existing access-rules flow.
 
-const SchemaColumnSchema = z.object({
+const SchemaColumnSchema = strictFields({
   name: z.string().min(1, "column name is required").describe("Column name (snake_case)"),
   type: z.string().min(1, "column type is required").describe("Postgres type, e.g. UUID, TEXT, TIMESTAMPTZ"),
   primaryKey: z.boolean().optional().describe("True for the table's primary key"),
@@ -214,22 +206,21 @@ const SchemaColumnSchema = z.object({
   description: z.string().optional(),
   check: z.string().optional().describe("CHECK constraint expression"),
   maxLength: z.string().optional().describe("VARCHAR/CHAR length as a string"),
-  foreignKey: z
-    .object({
+  foreignKey: strictFields({
       table: z.string().min(1).describe("Referenced table name"),
       column: z.string().min(1).describe("Referenced column (usually 'id')"),
-    })
+  })
     .optional()
     .describe("FK reference — the relationship is auto-derived from this"),
 });
 
-const SchemaTableSchema = z.object({
+const SchemaTableSchema = strictFields({
   name: z.string().min(1, "table name is required").describe("Table name (snake_case, plural)"),
   description: z.string().optional().default(""),
   columns: z.array(SchemaColumnSchema).describe("Ordered column list; include an 'id' primary key"),
 });
 
-const SchemaRelationshipSchema = z.object({
+const SchemaRelationshipSchema = strictFields({
   sourceTable: z.string().min(1),
   sourceColumn: z.string().min(1),
   targetTable: z.string().min(1),
@@ -480,16 +471,27 @@ const GetGenerationStatusSchema = z.object({
     .describe("Session ID returned by vibemap_analyze_codebase"),
 });
 
-// Deep validation lives server-side (lib/code-map/schema.ts CodeMapSchema);
-// the MCP layer stays permissive so rich error messages come back from the API.
+// Values are validated by the app, so they stay permissive here and its rich
+// error messages come back. The app drops unknown keys, so those are refused here.
+const any = z.unknown();
 const SubmitCodeMapSchema = z.object({
   projectId: z.string().min(1).describe("VibeMap project id"),
-  map: z.object({
-    nodes: z.array(z.record(z.string(), z.unknown())),
-    edges: z.array(z.record(z.string(), z.unknown())),
-    stats: z.record(z.string(), z.unknown()).optional(),
+  map: strictFields({
+    nodes: z.array(
+      strictFields({
+        id: any,
+        label: any,
+        kind: any,
+        path: any,
+        layer: any,
+        summary: any,
+        hidden: any,
+      })
+    ),
+    edges: z.array(strictFields({ source: any, target: any, kind: any })),
+    stats: strictFields({ totalFiles: any, scannedAt: any }).optional(),
   }),
-  anchor: z.record(z.string(), z.unknown()).optional(),
+  anchor: strictFields({ commitSha: any, scannedAt: any }).optional(),
 });
 
 const GetCodeMapSchema = z.object({
@@ -529,12 +531,11 @@ const ReportProgressSchema = z.object({
   phase: ProgressPhaseEnum,
   summary: z.string().min(1).max(2000, "summary must be 1-2000 chars").optional(),
   plan: z
-    .array(z.object({ step: z.string().min(1).max(500), done: z.boolean() }))
+    .array(strictFields({ step: z.string().min(1).max(500), done: z.boolean() }))
     .max(50)
     .optional(),
   files: z.array(z.string().min(1).max(500)).max(200).optional(),
-  tests: z
-    .object({
+  tests: strictFields({
       passed: z.number().int().min(0),
       failed: z.number().int().min(0),
       total: z.number().int().min(0),
@@ -555,7 +556,7 @@ const SubmitForReviewSchema = z.object({
   diffUrl: z.string().url("diffUrl must be a valid URL").optional(),
   changedFiles: z
     .array(
-      z.object({
+      strictFields({
         path: z.string().min(1).max(500),
         status: z.enum(["added", "modified", "deleted", "renamed"]),
         additions: z.number().int().min(0).optional(),
@@ -566,7 +567,7 @@ const SubmitForReviewSchema = z.object({
     .max(1000),
   tests: z
     .array(
-      z.object({
+      strictFields({
         file: z.string().min(1).max(500),
         name: z.string().min(1).max(500),
         acCodes: z.array(AcCodeSchema).min(1).max(50),

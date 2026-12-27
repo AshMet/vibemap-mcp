@@ -464,6 +464,107 @@ describe("vibemap_update_persona", () => {
   });
 });
 
+describe("unknown keys in nested objects are errors, not silent drops", () => {
+  const personaId = "99999999-8888-7777-6666-555555555555";
+  const rejects = async (name: string, args: Record<string, unknown>) => {
+    // Any request would fail on the unhandled-request guard with a different message.
+    return call(name, args).then(
+      () => expect.unreachable(),
+      (e: Error) => e.message
+    );
+  };
+
+  const blocks = [
+    ["demographics", "ageRange, gender, location, education, incomeLevel, occupation, familyStructure"],
+    ["psychographics", "values, personalityTraits, motivations, aspirations"],
+    ["goalsAndNeeds", "primaryObjectives, problemsToSolve, functionalNeeds, emotionalNeeds"],
+    ["painPoints", "currentChallenges, barriers, skillGaps"],
+    ["productSpecific", "featurePriorities, primaryUseCases, technicalProficiency, priceSensitivity"],
+    ["communicationPreferences", "contentPreferences, messagingResponse"],
+    ["narrative", "quote, keyFrustrations"],
+  ];
+
+  describe.each([
+    ["vibemap_create_persona", { projectId, name: "Sam" }],
+    ["vibemap_update_persona", { personaId }],
+  ])("%s", (name, base) => {
+    it.each(blocks)("names the unknown key in %s and the valid ones", async (block, valid) => {
+      const message = await rejects(name, { ...base, [block]: { frustrations: ["x"] } });
+      expect(message).toContain(`${block}: unknown key "frustrations"; valid keys: ${valid}`);
+      expect(message).not.toContain("at least one");
+    });
+
+    it("names an unknown top-level field", async () => {
+      const message = await rejects(name, { ...base, goals: ["x"] });
+      expect(message).toMatch(/unknown key "goals"; valid keys: .*goalsAndNeeds/);
+    });
+  });
+
+  const column = { name: "id", type: "UUID" };
+  const relationship = {
+    sourceTable: "a",
+    sourceColumn: "b",
+    targetTable: "c",
+    targetColumn: "id",
+    sourceCardinality: "N",
+    targetCardinality: "1",
+  };
+  const schema = (table: object, rest: object = {}) => ({
+    projectId,
+    tables: [{ name: "t", columns: [column], ...table }],
+    ...rest,
+  });
+  const review = {
+    criterionId: "c1",
+    gitSha: "abcdef1",
+    changedFiles: [{ path: "a.ts", status: "added" }],
+    tests: [{ file: "a.test.ts", name: "[AC-001] x", acCodes: ["AC-001"] }],
+  };
+  const map = {
+    nodes: [{ id: "a", label: "a", kind: "page", path: "a", layer: "ui" }],
+    edges: [{ source: "a", target: "a", kind: "imports" }],
+  };
+
+  it.each([
+    ["vibemap_create_schema", "tables.0", schema({ indexes: [] })],
+    ["vibemap_create_schema", "tables.0.columns.0", schema({ columns: [{ ...column, pk: true }] })],
+    [
+      "vibemap_create_schema",
+      "tables.0.columns.0.foreignKey",
+      schema({ columns: [{ ...column, foreignKey: { table: "u", column: "id", onDelete: "x" } }] }),
+    ],
+    ["vibemap_create_schema", "relationships.0", schema({}, { relationships: [{ ...relationship, on_delete: "x" }] })],
+    ["vibemap_report_progress", "plan.0", { criterionId: "c1", phase: "planning", plan: [{ step: "s", done: true, note: "n" }] }],
+    ["vibemap_report_progress", "tests", { criterionId: "c1", phase: "planning", tests: { passed: 1, failed: 0, total: 1, skipped: 2 } }],
+    ["vibemap_submit_for_review", "changedFiles.0", { ...review, changedFiles: [{ ...review.changedFiles[0], lines: 1 }] }],
+    ["vibemap_submit_for_review", "tests.0", { ...review, tests: [{ ...review.tests[0], passed: true }] }],
+    ["vibemap_submit_code_map", "map", { projectId, map: { ...map, groups: [] } }],
+    ["vibemap_submit_code_map", "map.nodes.0", { projectId, map: { ...map, nodes: [{ ...map.nodes[0], description: "d" }] } }],
+    ["vibemap_submit_code_map", "map.edges.0", { projectId, map: { ...map, edges: [{ ...map.edges[0], label: "l" }] } }],
+    ["vibemap_submit_code_map", "map.stats", { projectId, map: { ...map, stats: { files: 1 } } }],
+    ["vibemap_submit_code_map", "anchor", { projectId, map, anchor: { commit_sha: "abc" } }],
+  ])("%s rejects an unknown key in %s", async (name, path, args) => {
+    const message = await rejects(name, args);
+    expect(message).toContain(`${path}: unknown key "`);
+    expect(message).toContain("valid keys: ");
+  });
+
+  it("still lets free-form summary blocks through", async () => {
+    let body: any;
+    server.use(
+      http.put(summaryRoute, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ success: true });
+      })
+    );
+    await call("vibemap_update_project_summary", {
+      projectId,
+      summary: { goals: { anythingElse: ["x"] } },
+    });
+    expect(body.summary.goals).toEqual({ anythingElse: ["x"] });
+  });
+});
+
 describe("missing API key message", () => {
   it("says keys are on every plan and names the tools that need a higher one", async () => {
     const key = process.env.VIBEMAP_API_KEY;
