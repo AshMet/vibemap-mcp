@@ -44,7 +44,7 @@ export const TOOL_DEFINITIONS: Tool[] = [
     name: "vibemap_update_project_summary",
     description:
       "Write a VibeMap project's summary: what the product is, who it is for, its scope, goals and risks. Do this right after vibemap_create_project, before authoring personas. You write it on your own agent and model, so it uses no VibeMap tokens. Send at least one field; only the fields you send are changed, and each one replaces its current value.",
-    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     inputSchema: {
       type: "object",
       properties: {
@@ -107,9 +107,9 @@ export const TOOL_DEFINITIONS: Tool[] = [
                       items: {
                         type: "object",
                         properties: {
-                        serviceName: { type: "string" },
-                        purpose: { type: "string" },
-                        criticalityLevel: { type: "string" },
+                          serviceName: { type: "string" },
+                          purpose: { type: "string" },
+                          criticalityLevel: { type: "string" },
                         },
                       },
                     },
@@ -160,9 +160,9 @@ export const TOOL_DEFINITIONS: Tool[] = [
                   items: {
                     type: "object",
                     properties: {
-                    metric: { type: "string" },
-                    target: { type: "string" },
-                    measurementMethod: { type: "string" },
+                      metric: { type: "string" },
+                      target: { type: "string" },
+                      measurementMethod: { type: "string" },
                     },
                   },
                 },
@@ -177,10 +177,10 @@ export const TOOL_DEFINITIONS: Tool[] = [
                   items: {
                     type: "object",
                     properties: {
-                    risk: { type: "string" },
-                    likelihood: { type: "string" },
-                    impact: { type: "string" },
-                    mitigation: { type: "string" },
+                      risk: { type: "string" },
+                      likelihood: { type: "string" },
+                      impact: { type: "string" },
+                      mitigation: { type: "string" },
                     },
                   },
                 },
@@ -189,10 +189,10 @@ export const TOOL_DEFINITIONS: Tool[] = [
                   items: {
                     type: "object",
                     properties: {
-                    risk: { type: "string" },
-                    likelihood: { type: "string" },
-                    impact: { type: "string" },
-                    mitigation: { type: "string" },
+                      risk: { type: "string" },
+                      likelihood: { type: "string" },
+                      impact: { type: "string" },
+                      mitigation: { type: "string" },
                     },
                   },
                 },
@@ -201,10 +201,10 @@ export const TOOL_DEFINITIONS: Tool[] = [
                   items: {
                     type: "object",
                     properties: {
-                    risk: { type: "string" },
-                    likelihood: { type: "string" },
-                    impact: { type: "string" },
-                    mitigation: { type: "string" },
+                      risk: { type: "string" },
+                      likelihood: { type: "string" },
+                      impact: { type: "string" },
+                      mitigation: { type: "string" },
                     },
                   },
                 },
@@ -1495,11 +1495,11 @@ export const TOOL_DEFINITIONS: Tool[] = [
               clusterId: { type: "string", description: "Cluster id from the extracted facts" },
               name: { type: "string" },
               description: { type: "string" },
-              priority: { type: "string" },
-              category: { type: "string" },
-              complexity: { type: "string" },
-              effort: { type: "string" },
-              businessValue: { type: "string" },
+              priority: { type: "string", enum: ["low", "medium", "high"] },
+              category: { type: "string", enum: ["core", "enhancement", "infrastructure"] },
+              complexity: { type: "string", enum: ["low", "medium", "high"] },
+              effort: { type: "string", enum: ["xs", "s", "m", "l", "xl"] },
+              businessValue: { type: "string", enum: ["low", "medium", "high"] },
               sourceFiles: { type: "array", items: { type: "string" } },
               stories: {
                 type: "array",
@@ -1511,7 +1511,7 @@ export const TOOL_DEFINITIONS: Tool[] = [
                     iWantTo: { type: "string" },
                     soThat: { type: "string" },
                     description: { type: "string" },
-                    priority: { type: "string" },
+                    priority: { type: "string", enum: ["low", "medium", "high"] },
                     sourceFiles: { type: "array", items: { type: "string" } },
                     acceptanceCriteria: {
                       type: "array",
@@ -1530,11 +1530,11 @@ export const TOOL_DEFINITIONS: Tool[] = [
                       },
                     },
                   },
-                  required: ["userRole", "iWantTo", "soThat", "sourceFiles", "acceptanceCriteria"],
+                  required: ["userRole", "iWantTo", "soThat", "sourceFiles"],
                 },
               },
             },
-            required: ["clusterId", "name", "sourceFiles", "stories"],
+            required: ["clusterId", "name", "sourceFiles"],
           },
         },
       },
