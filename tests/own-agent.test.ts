@@ -283,6 +283,24 @@ describe("error text", () => {
   });
 });
 
+describe("missing API key message", () => {
+  it("says keys are on every plan and names the tools that need a higher one", async () => {
+    const key = process.env.VIBEMAP_API_KEY;
+    delete process.env.VIBEMAP_API_KEY;
+    resetVibeClient();
+    try {
+      const error = await call("vibemap_list_projects", {}).catch((e: Error) => e);
+      expect(error.message).toContain("every plan, including Free");
+      expect(error.message).toContain("pages and schema need Starter");
+      expect(error.message).toContain("build loop and import need Pro");
+      expect(error.message).not.toContain("Pro plan or higher");
+    } finally {
+      process.env.VIBEMAP_API_KEY = key;
+      resetVibeClient();
+    }
+  });
+});
+
 describe("docs", () => {
   const doc = (name: string) => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
 

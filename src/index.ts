@@ -842,7 +842,7 @@ const MISSING_KEY_HELP = [
   "VIBEMAP_API_KEY is not set, so VibeMap cannot authenticate.",
   "Installed via the Claude Code plugin? Run /plugin, open VibeMap, paste your key into 'VibeMap API key', then restart Claude Code.",
   "Configured MCP by hand? Add VIBEMAP_API_KEY to the vibemap server's env in your MCP config and restart your IDE.",
-  "Get a key at https://vibemap.ai/account?tab=developer (Pro plan or higher). A key is only valid on the VibeMap instance that issued it.",
+  "Get a key at https://vibemap.ai/account?tab=developer (available on every plan, including Free; some tools need a higher plan: pages and schema need Starter, the build loop and import need Pro). A key is only valid on the VibeMap instance that issued it.",
 ].join(" ");
 
 /** An unexpanded `${...}` placeholder means the client never substituted the
