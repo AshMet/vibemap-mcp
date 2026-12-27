@@ -1,5 +1,85 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 
+/** The persona content fields, shared by create and update. */
+const PERSONA_FIELDS = {
+  name: { type: "string", description: "Persona's first name" },
+  userRole: {
+    type: "string",
+    description:
+      "Canonical role this persona represents (e.g. 'admin', 'diver'). User stories reference this role.",
+  },
+  tagline: { type: "string", description: "Brief one-line descriptor" },
+  avatarDescription: { type: "string", description: "Brief visual description" },
+  demographics: {
+    type: "object",
+    description: "Who they are",
+    properties: {
+      ageRange: { type: "string" },
+      gender: { type: "string" },
+      location: { type: "string" },
+      education: { type: "string" },
+      incomeLevel: { type: "string" },
+      occupation: { type: "string" },
+      familyStructure: { type: "string" },
+    },
+  },
+  psychographics: {
+    type: "object",
+    description: "What drives them",
+    properties: {
+      values: { type: "array", items: { type: "string" } },
+      personalityTraits: { type: "array", items: { type: "string" } },
+      motivations: { type: "array", items: { type: "string" } },
+      aspirations: { type: "array", items: { type: "string" } },
+    },
+  },
+  goalsAndNeeds: {
+    type: "object",
+    description: "What they are trying to achieve",
+    properties: {
+      primaryObjectives: { type: "array", items: { type: "string" } },
+      problemsToSolve: { type: "array", items: { type: "string" } },
+      functionalNeeds: { type: "array", items: { type: "string" } },
+      emotionalNeeds: { type: "array", items: { type: "string" } },
+    },
+  },
+  painPoints: {
+    type: "object",
+    description: "What frustrates or blocks them",
+    properties: {
+      currentChallenges: { type: "array", items: { type: "string" } },
+      barriers: { type: "array", items: { type: "string" } },
+      skillGaps: { type: "array", items: { type: "string" } },
+    },
+  },
+  productSpecific: {
+    type: "object",
+    description: "How they relate to this product",
+    properties: {
+      featurePriorities: { type: "array", items: { type: "string" } },
+      primaryUseCases: { type: "array", items: { type: "string" } },
+      technicalProficiency: { type: "string" },
+      priceSensitivity: { type: "string" },
+    },
+  },
+  communicationPreferences: {
+    type: "object",
+    description: "How to reach them",
+    properties: {
+      contentPreferences: { type: "array", items: { type: "string" } },
+      messagingResponse: { type: "string" },
+    },
+  },
+  narrative: {
+    type: "object",
+    description: "Their voice",
+    properties: {
+      quote: { type: "string" },
+      keyFrustrations: { type: "string" },
+    },
+  },
+};
+
 /**
  * Single source of truth for the MCP tool list.
  *
@@ -247,7 +327,7 @@ export const TOOL_DEFINITIONS: Tool[] = [
   {
     name: "vibemap_get_project_context",
     description:
-      "Retrieve the full context of a VibeMap project including features, user stories, personas, pages, and database schema. Use this before building a feature to understand all the specs.",
+      "Retrieve the full context of a VibeMap project including features, user stories, personas, pages, and database schema, Each persona has its id and, on a current app, empty_fields: fields with no content yet, fill these with vibemap_update_persona. Also returns the project summary (audience, goals, risks, technical context and the rest; empty fields are left out, so a missing one has not been written). Use this before building a feature to understand all the specs.",
     annotations: { readOnlyHint: true, destructiveHint: false },
     inputSchema: {
       type: "object",
@@ -370,84 +450,23 @@ export const TOOL_DEFINITIONS: Tool[] = [
       type: "object",
       properties: {
         projectId: { type: "string" },
-        name: { type: "string", description: "Persona's first name" },
-        userRole: {
-          type: "string",
-          description:
-            "Canonical role this persona represents (e.g. 'admin', 'diver'). User stories reference this role.",
-        },
-        tagline: { type: "string", description: "Brief one-line descriptor" },
-        avatarDescription: { type: "string", description: "Brief visual description" },
-        demographics: {
-          type: "object",
-          description: "Who they are",
-          properties: {
-            ageRange: { type: "string" },
-            gender: { type: "string" },
-            location: { type: "string" },
-            education: { type: "string" },
-            incomeLevel: { type: "string" },
-            occupation: { type: "string" },
-            familyStructure: { type: "string" },
-          },
-        },
-        psychographics: {
-          type: "object",
-          description: "What drives them",
-          properties: {
-            values: { type: "array", items: { type: "string" } },
-            personalityTraits: { type: "array", items: { type: "string" } },
-            motivations: { type: "array", items: { type: "string" } },
-            aspirations: { type: "array", items: { type: "string" } },
-          },
-        },
-        goalsAndNeeds: {
-          type: "object",
-          description: "What they are trying to achieve",
-          properties: {
-            primaryObjectives: { type: "array", items: { type: "string" } },
-            problemsToSolve: { type: "array", items: { type: "string" } },
-            functionalNeeds: { type: "array", items: { type: "string" } },
-            emotionalNeeds: { type: "array", items: { type: "string" } },
-          },
-        },
-        painPoints: {
-          type: "object",
-          description: "What frustrates or blocks them",
-          properties: {
-            currentChallenges: { type: "array", items: { type: "string" } },
-            barriers: { type: "array", items: { type: "string" } },
-            skillGaps: { type: "array", items: { type: "string" } },
-          },
-        },
-        productSpecific: {
-          type: "object",
-          description: "How they relate to this product",
-          properties: {
-            featurePriorities: { type: "array", items: { type: "string" } },
-            primaryUseCases: { type: "array", items: { type: "string" } },
-            technicalProficiency: { type: "string" },
-            priceSensitivity: { type: "string" },
-          },
-        },
-        communicationPreferences: {
-          type: "object",
-          description: "How to reach them",
-          properties: {
-            contentPreferences: { type: "array", items: { type: "string" } },
-            messagingResponse: { type: "string" },
-          },
-        },
-        narrative: {
-          type: "object",
-          description: "Their voice",
-          properties: {
-            quote: { type: "string" },
-            keyFrustrations: { type: "string" },
-          },
-        },
+        ...PERSONA_FIELDS,
       },
       required: ["projectId", "name"],
+    },
+  },
+  {
+    name: "vibemap_update_persona",
+    description:
+      "Fill in or change an existing persona, for example a starter persona that only has a name and role. Send personaId (from vibemap_get_project_context, which lists each persona's empty_fields) and only the fields you are setting: detail blocks merge with what is stored, lists and text are replaced, and a field can be blanked but not removed. You write it on your own agent and model, so it uses no VibeMap tokens.",
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    inputSchema: {
+      type: "object",
+      properties: {
+        personaId: { type: "string", description: "The persona to update (UUID)" },
+        ...PERSONA_FIELDS,
+      },
+      required: ["personaId"],
     },
   },
   {
@@ -729,6 +748,11 @@ export const TOOL_DEFINITIONS: Tool[] = [
           description:
             "The exact role of an existing persona (its user_role in vibemap_get_project_context). The app links the story to the persona by it.",
         },
+        personaId: {
+          type: "string",
+          description:
+            "UUID of the persona the story is for (from vibemap_get_project_context). It wins over userRole; use it when several personas share a role.",
+        },
         iWantTo: { type: "string", description: "What the user wants to do" },
         soThat: { type: "string", description: "The benefit / outcome" },
         estimatedEffort: { type: "number", default: 0 },
@@ -757,6 +781,11 @@ export const TOOL_DEFINITIONS: Tool[] = [
           type: "string",
           description:
             "The exact role of an existing persona (its user_role in vibemap_get_project_context). The app links the story to the persona by it.",
+        },
+        personaId: {
+          type: "string",
+          description:
+            "UUID of the persona the story is for (from vibemap_get_project_context). It wins over userRole; use it when several personas share a role.",
         },
         iWantTo: { type: "string" },
         soThat: { type: "string" },

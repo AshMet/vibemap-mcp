@@ -283,6 +283,187 @@ describe("error text", () => {
   });
 });
 
+describe("reading the summary back", () => {
+  const context = async (project: Record<string, unknown>) => {
+    server.use(http.get(`${baseUrl}/api/crud/projects`, () => HttpResponse.json(project)));
+    const result = await call("vibemap_get_project_context", {
+      projectId,
+      includeFeatures: false,
+      includeStories: false,
+      includePersonas: false,
+      includePages: false,
+      includeSchema: false,
+    });
+    return JSON.parse(result.content[0].text).project;
+  };
+
+  it("returns every saved summary field and no heavy internals", async () => {
+    const summary = {
+      project_type: "Web Application",
+      executive_summary: "A booking product.",
+      core_value_proposition: "No double bookings",
+      key_differentiators: ["Fast"],
+      target_audience: { primary: ["Member"], secondary: ["Admin"] },
+      business_context: { marketDemand: "high" },
+      technical_context: { integrationPoints: { apis: ["payments"] } },
+      core_capabilities: ["Booking"],
+      user_workflows: [{ workflowName: "Book" }],
+      key_interactions: ["Pick a slot"],
+      goals: { businessGoals: ["Grow"] },
+      risks: { technical: [{ risk: "Load" }] },
+      dependencies: { external: ["Email"] },
+      assumptions: { user: ["Has a phone"] },
+      out_of_scope: ["Payroll"],
+      future_considerations: ["Mobile app"],
+    };
+    const project = await context({
+      id: projectId,
+      ...summary,
+      app_architecture: { big: true },
+      embedding: "[1]",
+    });
+    expect(project).toEqual({ id: projectId, ...summary });
+  });
+
+  it("omits fields that have no content, so the empty ones are visible", async () => {
+    const project = await context({
+      id: projectId,
+      name: "P",
+      project_type: null,
+      executive_summary: "",
+      key_differentiators: [],
+      target_audience: { primary: ["Member"], secondary: [] },
+      business_context: {},
+      risks: { technical: [], business: [{ risk: "", mitigation: null }] },
+      goals: { businessGoals: ["Grow"], userGoals: [] },
+      constraints: { budget: "1", timeline: "soon" },
+    });
+    expect(project).toEqual({
+      id: projectId,
+      name: "P",
+      target_audience: { primary: ["Member"] },
+      goals: { businessGoals: ["Grow"] },
+    });
+  });
+
+  it("says in the tool description that the summary comes back", async () => {
+    const d = (await tool("vibemap_get_project_context")).description;
+    expect(d).toMatch(/summary/i);
+    expect(d).toMatch(/empty fields are left out/i);
+  });
+});
+
+describe("personaId on user stories", () => {
+  const personaId = "99999999-8888-7777-6666-555555555555";
+  const create = { featureId: "f1", title: "t", description: "d" };
+
+  it.each([
+    ["vibemap_create_user_story", "post", create],
+    ["vibemap_update_user_story", "put", { storyId: "s1" }],
+  ] as const)("%s sends personaId as persona_id", async (name, method, args) => {
+    let body: any;
+    server.use(
+      http[method](`${baseUrl}/api/crud/user-stories`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ id: "s1" });
+      })
+    );
+    await call(name, { ...args, userRole: "member", personaId });
+    expect(body.persona_id).toBe(personaId);
+  });
+
+  it.each(["vibemap_create_user_story", "vibemap_update_user_story"])(
+    "%s describes it and rejects a non-uuid",
+    async (name) => {
+      const prop = (await tool(name)).inputSchema.properties.personaId;
+      expect(prop.description).toMatch(/several personas share a role/);
+      expect(prop.description).toMatch(/wins over userRole/);
+      await expect(call(name, { ...create, storyId: "s1", personaId: "nope" })).rejects.toThrow(
+        /Invalid parameters: personaId/
+      );
+    }
+  );
+});
+
+describe("vibemap_update_persona", () => {
+  const personaId = "99999999-8888-7777-6666-555555555555";
+  const route = `${baseUrl}/api/crud/personas`;
+
+  it("PUTs only the supplied fields, mirrored into persona_data", async () => {
+    let body: unknown;
+    server.use(
+      http.put(route, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ id: personaId, name: "Sam", embedding: "[1]" });
+      })
+    );
+
+    const result = await call("vibemap_update_persona", {
+      personaId,
+      avatarDescription: "Short hair",
+      goalsAndNeeds: { primaryObjectives: ["Book fast"] },
+    });
+
+    const content = {
+      avatar_description: "Short hair",
+      goals_and_needs: { primary_objectives: ["Book fast"] },
+    };
+    expect(body).toEqual({ id: personaId, ...content, persona_data: content });
+    expect(JSON.parse(result.content[0].text)).toEqual({ id: personaId, name: "Sam" });
+  });
+
+  it.each([
+    ["no fields", {}],
+    ["only empty content", { demographics: {} }],
+    ["an unknown field", { goals: ["x"] }],
+  ])("rejects %s without calling the app", async (_label, fields) => {
+    await expect(call("vibemap_update_persona", { personaId, ...fields })).rejects.toThrow(
+      /Invalid parameters/
+    );
+  });
+
+  it("rejects a personaId that is not a uuid", async () => {
+    await expect(
+      call("vibemap_update_persona", { personaId: "p1", tagline: "x" })
+    ).rejects.toThrow(/Invalid parameters: personaId/);
+  });
+
+  it("takes every field create takes, and only requires personaId", async () => {
+    const create = (await tool("vibemap_create_persona")).inputSchema.properties;
+    const update = await tool("vibemap_update_persona");
+    const { projectId: _p, ...fields } = create;
+    const { personaId: _id, ...updatable } = update.inputSchema.properties;
+    expect(updatable).toEqual(fields);
+    expect(update.inputSchema.required).toEqual(["personaId"]);
+    expect(update.annotations).toMatchObject({ destructiveHint: false, idempotentHint: true });
+    expect(update.description).toMatch(/your own (agent|model)/i);
+    expect(update.description).toMatch(/no VibeMap tokens/i);
+  });
+
+  it("can be planned from project context: ids and empty_fields pass through", async () => {
+    const personas = [
+      { id: personaId, name: "Sam", user_role: "member", empty_fields: ["narrative"] },
+      { id: "p2", name: "Older app", user_role: "admin" },
+    ];
+    server.use(
+      http.get(`${baseUrl}/api/crud/projects`, () =>
+        HttpResponse.json({ id: projectId, analysis: { personas } })
+      )
+    );
+    const result = await call("vibemap_get_project_context", {
+      projectId,
+      includeFeatures: false,
+      includeStories: false,
+      includePages: false,
+      includeSchema: false,
+    });
+    expect(JSON.parse(result.content[0].text).personas).toEqual(personas);
+    const d = (await tool("vibemap_get_project_context")).description;
+    expect(d).toContain("empty_fields");
+    expect(d).toContain("fields with no content yet, fill these with vibemap_update_persona");
+  });
+});
+
 describe("missing API key message", () => {
   it("says keys are on every plan and names the tools that need a higher one", async () => {
     const key = process.env.VIBEMAP_API_KEY;

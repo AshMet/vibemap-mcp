@@ -54,6 +54,11 @@ const FeatureStatusEnum = z.enum(FEATURE_STATUSES);
 const StoryStatusEnum = z.enum(STORY_STATUSES);
 const CriterionStatusEnum = z.enum(CRITERION_STATUSES);
 
+/** Any 8-4-4-4-12 hex id, as the app accepts (not only RFC version 1-8). */
+const Uuid = z
+  .string()
+  .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "must be a UUID");
+
 const CreateProjectSchema = z.object({
   name: z.string().min(3, "Project name must be at least 3 characters").max(100),
   description: z
@@ -71,9 +76,7 @@ const SummaryJson = z
   .optional();
 
 const UpdateProjectSummarySchema = z.object({
-  projectId: z
-    .string()
-    .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "must be a UUID"),
+  projectId: Uuid,
   summary: z
     .object({
       projectType: SummaryText,
@@ -176,6 +179,15 @@ const CreatePersonaSchema = ProjectIdSchema.extend({
     .partial()
     .optional(),
 });
+
+// Same fields as create, all optional. Strict, so a misspelled field is an error.
+const UpdatePersonaSchema = CreatePersonaSchema.omit({ projectId: true })
+  .partial()
+  .extend({ personaId: Uuid })
+  .strict()
+  .refine(({ personaId: _id, ...content }) => omitEmpty(content) !== undefined, {
+    message: "send at least one persona field",
+  });
 
 const CreatePageSchema = ProjectIdSchema.extend({
   name: z.string().min(1, "name is required").describe("Page name (e.g. 'Dashboard')"),
@@ -339,6 +351,7 @@ const CreateStorySchema = z.object({
   description: z.string().min(1, "description is required"),
   priority: z.enum(["high", "medium", "low"]).optional().default("medium"),
   userRole: z.string().optional().describe("Exact role of an existing persona"),
+  personaId: Uuid.optional(),
   iWantTo: z.string().optional().describe("The 'I want to' part of the user story"),
   soThat: z.string().optional().describe("The 'so that' part of the user story"),
   estimatedEffort: z.number().int().min(0).optional().default(0),
@@ -352,6 +365,7 @@ const UpdateStorySchema = z.object({
   status: StoryStatusEnum.optional(),
   estimatedEffort: z.number().int().min(0).optional(),
   userRole: z.string().optional(),
+  personaId: Uuid.optional(),
   iWantTo: z.string().optional(),
   soThat: z.string().optional(),
 });
@@ -760,6 +774,20 @@ function stripFields(data: unknown, remove: string[]): unknown {
   return out;
 }
 
+/** Drops null, "", [] and {} at any depth; undefined when nothing is left. */
+function omitEmpty(value: unknown): unknown {
+  if (value === null || value === "") return undefined;
+  if (typeof value !== "object") return value;
+  if (Array.isArray(value)) {
+    const items = value.map(omitEmpty).filter((v) => v !== undefined);
+    return items.length > 0 ? items : undefined;
+  }
+  const entries = Object.entries(value as Record<string, unknown>)
+    .map(([k, v]) => [k, omitEmpty(v)] as const)
+    .filter(([, v]) => v !== undefined);
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+}
+
 /**
  * Criterion status is not a field an agent writes. It moves through the typed
  * transition tools, which the server checks and records; a verdict of passed or
@@ -964,6 +992,21 @@ export async function handleCallTool(request: CallToolRequest) {
         return { content: [{ type: "text", text: JSON.stringify(clean, null, 2) }] };
       }
 
+      // ── vibemap_update_persona ─────────────────────────────────────────────
+      case "vibemap_update_persona": {
+        const { personaId, ...contentCamel } = UpdatePersonaSchema.parse(args);
+        const client = getVibeClient();
+        // Only what was supplied, mirrored into persona_data like create; the
+        // app merges it with what is stored.
+        const content = camelToSnakeDeep(contentCamel) as Record<string, unknown>;
+        const persona = await client.updatePersona(personaId, {
+          ...content,
+          persona_data: content,
+        });
+        const clean = stripFields(persona, GLOBAL_STRIP);
+        return { content: [{ type: "text", text: JSON.stringify(clean, null, 2) }] };
+      }
+
       // ── vibemap_create_page ────────────────────────────────────────────────
       case "vibemap_create_page": {
         const parsed = CreatePageSchema.parse(args);
@@ -1021,30 +1064,14 @@ export async function handleCallTool(request: CallToolRequest) {
         const project = await client.getProject(parsed.projectId);
         const analysis = (project.analysis as Record<string, unknown>) || {};
 
-        // Build streamlined project object
-        const projectFieldsToRemove = [
+        // The project row carries its summary. The full architecture config can run
+        // to 100k+ characters and nothing in this tool's contract reads it.
+        const cleanProject = stripFields(project, [
           ...GLOBAL_STRIP,
-          "project_type",
-          "business_context",
-          "technical_context",
-          "assumptions",
-          "risks",
-          "goals",
-          "future_considerations",
           "app_architecture_prefs",
-          // The full architecture config can run to 100k+ characters and nothing
-          // in this tool's contract reads it.
           "app_architecture",
           "analysis",
-        ];
-        const cleanProject = stripFields(project, projectFieldsToRemove) as Record<string, unknown>;
-
-        // Keep only primary target audience
-        if (cleanProject.target_audience && typeof cleanProject.target_audience === "object") {
-          cleanProject.target_audience = {
-            primary: (cleanProject.target_audience as Record<string, unknown>).primary,
-          };
-        }
+        ]) as Record<string, unknown>;
 
         // Strip budget/timeline from constraints
         if (cleanProject.constraints && typeof cleanProject.constraints === "object") {
@@ -1057,7 +1084,7 @@ export async function handleCallTool(request: CallToolRequest) {
           cleanProject.constraints = rest;
         }
 
-        const response: Record<string, unknown> = { project: cleanProject };
+        const response: Record<string, unknown> = { project: omitEmpty(cleanProject) };
 
         if (parsed.includeFeatures) {
           let features = (analysis.features as unknown[]) || [];
@@ -1088,6 +1115,8 @@ export async function handleCallTool(request: CallToolRequest) {
             user_role: p.user_role,
             tagline: p.tagline,
             avatar_description: p.avatar_description,
+            // Absent from older apps; undefined is left out of the JSON.
+            empty_fields: p.empty_fields,
           }));
         }
 
@@ -1278,6 +1307,7 @@ export async function handleCallTool(request: CallToolRequest) {
           description: parsed.description,
           priority: parsed.priority,
           user_role: parsed.userRole,
+          persona_id: parsed.personaId,
           i_want_to: parsed.iWantTo,
           so_that: parsed.soThat,
           estimated_effort: parsed.estimatedEffort,
@@ -1300,6 +1330,7 @@ export async function handleCallTool(request: CallToolRequest) {
           status: rest.status,
           estimated_effort: rest.estimatedEffort,
           user_role: rest.userRole,
+          persona_id: rest.personaId,
           i_want_to: rest.iWantTo,
           so_that: rest.soThat,
         });

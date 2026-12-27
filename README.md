@@ -85,7 +85,7 @@ Same format as Cursor. Add to your Windsurf MCP settings file and restart.
 
 ## Tools
 
-The server exposes **58 tools** via the `vibemap_` prefix.
+The server exposes **59 tools** via the `vibemap_` prefix.
 
 **Projects & context**
 
@@ -106,6 +106,7 @@ The server exposes **58 tools** via the `vibemap_` prefix.
 | Tool | Description |
 |---|---|
 | `vibemap_create_persona` | Create a rich user persona (demographics, goals, pain points, …) |
+| `vibemap_update_persona` | Fill in or change a persona on your own agent (no VibeMap tokens) |
 | `vibemap_create_page` | Create a page/screen in the project's page inventory |
 | `vibemap_create_schema` | Persist the database schema (tables → columns → relationships) in one call |
 

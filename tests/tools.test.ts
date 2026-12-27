@@ -173,6 +173,7 @@ describe("MCP Tools", () => {
     "vibemap_resolve_drift",
     "vibemap_resolve_code_drift_proposal",
     "vibemap_update_project_summary",
+    "vibemap_update_persona",
   ];
 
   describe("handleListTools", () => {
@@ -800,7 +801,7 @@ describe("MCP Tools", () => {
       expect(data.dbSchema).toBeDefined();
     });
 
-    it("strips noise fields and secondary target_audience keys", async () => {
+    it("returns the summary fields and strips budget and timeline", async () => {
       const mockProject = {
         id: "proj-1",
         name: "P",
@@ -822,10 +823,10 @@ describe("MCP Tools", () => {
       const p = data.project;
 
       expect(p.slug).toBeUndefined();
-      expect(p.project_type).toBeUndefined();
-      expect(p.business_context).toBeUndefined();
+      expect(p.project_type).toBe("web");
+      expect(p.business_context).toEqual({ market: "big" });
       expect(p.target_audience.primary).toEqual(["devs"]);
-      expect(p.target_audience.secondary).toBeUndefined();
+      expect(p.target_audience.secondary).toEqual(["mgrs"]);
       expect(p.constraints.budget).toBeUndefined();
       expect(p.constraints.technical).toBe("TS only"); // kept
     });

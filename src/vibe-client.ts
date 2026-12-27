@@ -185,6 +185,8 @@ export interface CreateUserStoryData {
   status?: StoryStatus;
   estimated_effort?: number;
   user_role?: string;
+  /** Links the story to this persona; wins over user_role. */
+  persona_id?: string;
   i_want_to?: string;
   so_that?: string;
 }
@@ -196,6 +198,8 @@ export interface UpdateUserStoryData {
   status?: StoryStatus;
   estimated_effort?: number;
   user_role?: string;
+  /** Links the story to this persona; wins over user_role. */
+  persona_id?: string;
   i_want_to?: string;
   so_that?: string;
 }
@@ -742,6 +746,14 @@ export class VibeMapClient {
     return this.request<Record<string, unknown>>("/api/crud/personas", {
       method: "POST",
       body: JSON.stringify(data),
+    });
+  }
+
+  /** The app merges what an API key sends with what is stored. */
+  async updatePersona(id: string, data: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>("/api/crud/personas", {
+      method: "PUT",
+      body: JSON.stringify({ id, ...data }),
     });
   }
 
