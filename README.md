@@ -25,7 +25,7 @@ Generate your API key at [vibemap.ai → Account → Developer → API Keys](htt
 
 **Outbound (VibeMap → IDE):** Load your full project context — features, user stories, acceptance criteria, personas, pages, and DB schema — into your IDE agent. The agent builds to spec and updates your VibeMap kanban in real time as it works.
 
-**Inbound (IDE → VibeMap):** Point the server at an existing codebase and VibeMap's AI will reverse-engineer it into a structured set of features, user stories, and acceptance criteria.
+**Inbound (IDE → VibeMap):** Turn an existing codebase into a structured spec. The free route is the `author_spec` prompt: your own agent reads the code and writes the personas, features, user stories, acceptance criteria and pages. `vibemap_analyze_codebase` instead reverse-engineers features on VibeMap's servers: it is METERED (it draws down the project owner's VibeMap token budget) and needs a key with VibeMap AI turned on.
 
 ## Requirements
 

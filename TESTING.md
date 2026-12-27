@@ -9,12 +9,13 @@ We use [Vitest](https://vitest.dev/) for unit testing. The tests cover the API c
 ### Running Tests
 
 ```bash
-cd mcp-server
+# from the repository root
 pnpm install
 pnpm test
 ```
 
 ### Test Coverage
+- `own-agent.test.ts`: Verifies spec authoring on your own agent, error messages, tool schemas and CLI flags, against a mocked API.
 - `vibe-client.test.ts`: Verifies communication with the VibeMap API, including error handling and request formatting.
 - `walk-dir.test.ts`: Verifies the recursive directory scanning logic, depth limits, and ignored paths.
 - `tools.test.ts`: Verifies that tool calls are correctly routed and arguments are processed properly.
@@ -30,14 +31,14 @@ The [MCP Inspector](https://github.com/modelcontextprotocol/inspector) is a brow
 1.  **Verify Connection (Optional but Recommended)**:
     Before starting the inspector, verify your API key and server are working:
     ```bash
-    curl -H "Authorization: Bearer vm_your_token_here" http://localhost:3000/api/crud/projects
+    curl -H "Authorization: Bearer vm_your_token_here" https://vibemap.ai/api/crud/projects
     ```
-    If this returns JSON, your setup is correct. If it hangs, your VibeMap server is not responding.
+    If this returns JSON, your setup is correct. If it hangs, the VibeMap instance is not responding. For a local instance, use its URL instead (for example `http://localhost:3000`).
 
 2.  **Build the Server**:
     The inspector runs the compiled JavaScript code, so ensure you have a fresh build:
     ```bash
-    cd mcp-server
+    # from the repository root
     pnpm install
     pnpm run build
     ```
@@ -46,7 +47,7 @@ The [MCP Inspector](https://github.com/modelcontextprotocol/inspector) is a brow
     You must provide your VibeMap API key. On macOS/Linux:
     ```bash
     export VIBEMAP_API_KEY=vm_your_token_here
-    export VIBEMAP_BASE_URL=http://localhost:3000 # Optional
+    export VIBEMAP_BASE_URL=http://localhost:3000 # Optional: a local instance. Default: https://vibemap.ai
     ```
 
 4.  **Start the Inspector**:
@@ -73,23 +74,23 @@ The [MCP Inspector](https://github.com/modelcontextprotocol/inspector) is a brow
 
 7.  **Verify Tools**:
     *   Once connected, click the **List Tools** button.
-    *   You should see `list_projects`, `get_project_context`, `scan_codebase`, etc.
-    *   Select a tool (e.g., `list_projects`) and click **Run Tool** to see the live output from your VibeMap account.
+    *   You should see `vibemap_list_projects`, `vibemap_get_project_context`, `vibemap_scan_codebase`, etc.
+    *   Select a tool (e.g., `vibemap_list_projects`) and click **Run Tool** to see the live output from your VibeMap account.
 
 ### Troubleshooting "Request Timed Out" or "Connection Error"
-- **VibeMap Not Running**: Ensure your VibeMap web application is running in another terminal (`pnpm dev`). Verify it's on port 3000:
+- **VibeMap Not Running** (local instance only): Ensure your VibeMap web application is running in another terminal (`pnpm dev`). Verify it's on port 3000:
   ```bash
   lsof -i :3000
   ```
-- **Wrong Base URL**: If your server is running on a different port, set `VIBEMAP_BASE_URL`:
+- **Wrong Base URL**: The default is `https://vibemap.ai`. For a local instance, set `VIBEMAP_BASE_URL`:
   ```bash
   export VIBEMAP_BASE_URL=http://localhost:3001
   ```
-- **Timeout**: Tools now have a 30-second timeout. If requests still fail, check your VibeMap server logs for slow database queries.
+- **Timeout**: Most requests time out after 30 seconds (`vibemap_agent` after 2 minutes, imports after 5). If requests still fail, check your VibeMap server logs for slow database queries.
 - **Environment Variables**:
   - Verify `VIBEMAP_API_KEY` is set in your terminal **before** starting the inspector.
   - Note: `npx` may not inherit variables if not exported correctly. Use `export` before running `npx`.
-- **Logs**: Check the terminal where you ran `npx ... inspector`. The server now outputs `[FETCH]` logs showing exactly which URL is being called.
+- **Logs**: Check the terminal where you ran `npx ... inspector`. The server logs each tool call and any failure to stderr.
 - **Build Missing**: If you see `Error: Cannot find module...`, make sure you ran `pnpm run build`.
 - **Token Mismatch**: Ensure you copied the *latest* token from the terminal. If you restart the inspector, the token changes.
 - **API Key**: If tools return 401 errors, verify your `VIBEMAP_API_KEY` is correct.
@@ -101,7 +102,5 @@ The [MCP Inspector](https://github.com/modelcontextprotocol/inspector) is a brow
 
 The unit tests include verification for several edge cases:
 - **Empty Directories**: Verified in `walk-dir.test.ts`.
-- **Special Characters**: Verified in `tools.test.ts` (Project IDs with symbols).
-- **Long Paths**: Verified in `tools.test.ts` (Paths exceeding 1000 characters).
 - **Network Failures**: Verified in `vibe-client.test.ts` (500 errors, malformed JSON).
 - **Missing Auth**: Verified in `tools.test.ts` (Ensures server fails gracefully if `API_KEY` is missing).

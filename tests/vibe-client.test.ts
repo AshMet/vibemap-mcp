@@ -671,7 +671,7 @@ describe("VibeMapClient", () => {
       const msg = (err as Error).message;
       expect(msg).toBe(
         "Plan upgrade required: Editing pages over the API needs the Starter plan. " +
-          "Upgrade your plan at https://vibemap.ai/pricing to use this."
+          "Upgrade your plan at https://vibemap.ai/pricing to use this. (code: PLAN_UPGRADE_REQUIRED)"
       );
       expect(msg).not.toContain("..");
     });
@@ -686,7 +686,8 @@ describe("VibeMapClient", () => {
       const err = await client.submitCodeMap("proj-1", {}).catch((e: Error) => e);
       const msg = (err as Error).message;
       expect(msg).toBe(
-        "Plan upgrade required. Upgrade your plan at https://vibemap.ai/pricing to use this."
+        "Plan upgrade required. Upgrade your plan at https://vibemap.ai/pricing to use this. " +
+          "(code: PLAN_UPGRADE_REQUIRED)"
       );
     });
 
@@ -717,7 +718,7 @@ describe("VibeMapClient", () => {
         )
       );
 
-      await expect(client.submitCodeMap("proj-1", {})).rejects.toThrow(/^Token budget exceeded$/);
+      await expect(client.submitCodeMap("proj-1", {})).rejects.toThrow(/^Token budget exceeded \(code: TOKEN_BUDGET_EXCEEDED\)$/);
     });
 
     it("prefers `message` over `error` on any failure, and falls back to `error`", async () => {

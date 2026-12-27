@@ -192,6 +192,113 @@ describe("user stories", () => {
   });
 });
 
+describe("user story roles and quotas", () => {
+  const created = () => {
+    const bodies: Record<string, unknown>[] = [];
+    server.use(
+      http.post(`${baseUrl}/api/crud/user-stories`, async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({ id: "s1" });
+      })
+    );
+    return bodies;
+  };
+
+  it("sends no user_role when the agent gives none", async () => {
+    const bodies = created();
+    await call("vibemap_create_user_story", { featureId: "f1", title: "t", description: "d" });
+    expect(bodies[0]).not.toHaveProperty("user_role");
+  });
+
+  it("gives update the same persona-role hint as create", async () => {
+    const create = await tool("vibemap_create_user_story");
+    const update = await tool("vibemap_update_user_story");
+    expect(update.inputSchema.properties.userRole.description).toBe(
+      create.inputSchema.properties.userRole.description
+    );
+  });
+
+  it("passes through a warning on update", async () => {
+    server.use(
+      http.put(`${baseUrl}/api/crud/user-stories`, () =>
+        HttpResponse.json({ id: "s1", warning: "No persona has the role 'x'." })
+      )
+    );
+    const result = await call("vibemap_update_user_story", { storyId: "s1", userRole: "x" });
+    expect(JSON.parse(result.content[0].text).warning).toBe("No persona has the role 'x'.");
+  });
+
+  it("sets no story or criterion quota in any prompt or tool description", async () => {
+    const texts = [
+      ...(await handleListPrompts()).prompts.map((p) => p.description ?? ""),
+      ...(await handleListTools()).tools.map((t) => t.description ?? ""),
+    ];
+    const quota = /\d+(-\d+)?\+? (or more )?(stories|criteria|per (feature|story|persona))|at (least|minimum)[^.]*(path|scenario|stor)/i;
+    expect(texts.filter((t) => quota.test(t))).toEqual([]);
+    const { prompts } = await handleListPrompts();
+    expect(prompts.find((p) => p.name === "author_stories")?.description).toMatch(/no quota/);
+  });
+});
+
+describe("error text", () => {
+  const agentFails = async (status: number, body: Record<string, unknown>) => {
+    server.use(http.post(`${baseUrl}/api/mcp/agent`, () => HttpResponse.json(body, { status })));
+    return call("vibemap_agent", { projectId, message: "hi" }).then(
+      () => expect.unreachable(),
+      (e: Error) => e.message.split("failed: ")[1]
+    );
+  };
+
+  it("keeps the detail of an insufficient_scope refusal", async () => {
+    expect(await agentFails(403, { error: "insufficient_scope", detail: "Needs write scope." })).toBe(
+      "insufficient_scope: Needs write scope."
+    );
+  });
+
+  it("uses detail when there is nothing else", async () => {
+    expect(await agentFails(403, { detail: "Needs write scope." })).toBe("Needs write scope.");
+  });
+
+  it("includes the code", async () => {
+    expect(await agentFails(403, { code: "HOSTED_AI_NOT_ALLOWED", message: "Not allowed." })).toBe(
+      "Not allowed. (code: HOSTED_AI_NOT_ALLOWED)"
+    );
+  });
+
+  it.each([
+    [["projectType", "goals"], "Saved before the failure: projectType, goals."],
+    [[], "No fields were saved."],
+  ])("names what a partial summary save kept (%j)", async (updatedFields, note) => {
+    server.use(
+      http.put(summaryRoute, () =>
+        HttpResponse.json(
+          { error: "Some summary fields could not be saved", updatedFields },
+          { status: 500 }
+        )
+      )
+    );
+    await expect(
+      call("vibemap_update_project_summary", { projectId, summary: { projectType: "x" } })
+    ).rejects.toThrow(`Some summary fields could not be saved. ${note}`);
+  });
+});
+
+describe("docs", () => {
+  const doc = (name: string) => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
+
+  it("README says server-side reverse-engineering is metered and names the free route", () => {
+    const inbound = doc("README.md").split("\n").find((l) => l.startsWith("**Inbound")) ?? "";
+    expect(inbound).toContain("METERED");
+    expect(inbound).toContain("author_spec");
+  });
+
+  it("TESTING.md names no missing folder or unprefixed tool", () => {
+    const text = doc("TESTING.md");
+    expect(text).not.toContain("cd mcp-server");
+    expect(text).not.toMatch(/`(list_projects|get_project_context|scan_codebase)`/);
+  });
+});
+
 describe("tool input schemas are accepted by strict providers", () => {
   // Content fields whose names depend on the entity being changed.
   const FREE_FORM = new Set(["vibemap_propose_spec_change.fields"]);

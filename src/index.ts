@@ -338,11 +338,7 @@ const CreateStorySchema = z.object({
   title: z.string().min(1, "title is required"),
   description: z.string().min(1, "description is required"),
   priority: z.enum(["high", "medium", "low"]).optional().default("medium"),
-  userRole: z
-    .string()
-    .optional()
-    .default("user")
-    .describe("Role of the user (e.g., 'admin', 'developer')"),
+  userRole: z.string().optional().describe("Exact role of an existing persona"),
   iWantTo: z.string().optional().describe("The 'I want to' part of the user story"),
   soThat: z.string().optional().describe("The 'so that' part of the user story"),
   estimatedEffort: z.number().int().min(0).optional().default(0),

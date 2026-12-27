@@ -76,11 +76,16 @@ function buildErrorMessage(
   response: { status: number; statusText: string },
   body: Record<string, unknown>
 ): string {
+  // `detail` carries the sentence on some refusals, beside a short `error` label.
+  const primary = asNonEmptyString(body.message) ?? asNonEmptyString(body.error);
+  const detail = asNonEmptyString(body.detail);
   const text =
-    asNonEmptyString(body.message) ??
-    asNonEmptyString(body.error) ??
-    asNonEmptyString(response.statusText) ??
-    `HTTP ${response.status}`;
+    primary && detail && !primary.includes(detail)
+      ? `${primary}: ${detail}`
+      : (primary ??
+        detail ??
+        asNonEmptyString(response.statusText) ??
+        `HTTP ${response.status}`);
 
   const code = asNonEmptyString(body.code);
   const needsUpgrade = code === "PLAN_UPGRADE_REQUIRED" || (response.status === 402 && !code);
@@ -107,6 +112,22 @@ class VibeMapHttpError extends Error {
   ) {
     super(message);
   }
+}
+
+/** Appends the machine-readable `code`, and for a partial write (a body with
+ * `updatedFields`) what was saved, so the agent knows what is left to do. */
+function withContext(message: string, body: Record<string, unknown>): string {
+  let out = message;
+  const code = asNonEmptyString(body.code);
+  if (code) out = `${out} (code: ${code})`;
+  if (Array.isArray(body.updatedFields)) {
+    const sentence = /[.!?)]$/.test(out) ? out : `${out}.`;
+    out =
+      body.updatedFields.length > 0
+        ? `${sentence} Saved before the failure: ${body.updatedFields.join(", ")}.`
+        : `${sentence} No fields were saved.`;
+  }
+  return out;
 }
 
 // ─── Status types that match the real backend schemas ────────────────────────
@@ -443,7 +464,10 @@ export class VibeMapClient {
           return { error: response.statusText };
         });
         const body = errorBody as Record<string, unknown>;
-        const fullMessage = withErrorDetail(buildErrorMessage(response, body), body);
+        const fullMessage = withContext(
+          withErrorDetail(buildErrorMessage(response, body), body),
+          body
+        );
         // A bare "Unauthorized" is the most confusing failure this server can
         // produce: it names neither the host that rejected the key nor the reason.
         // Tokens are per-instance, so a key issued by a local VibeMap fails against

@@ -77,7 +77,7 @@ export const PROMPT_DEFINITIONS: Prompt[] = [
   {
     name: "author_stories",
     description:
-      "STAGE 3 of 5 — author just the USER STORIES (bring-your-own-agent): 2-3+ per feature, reusing persona roles, persisted via vibemap_create_user_story. Hands off to author_criteria.",
+      "STAGE 3 of 5 — author just the USER STORIES (bring-your-own-agent): enough for each feature to cover every distinct thing a user does with it (no quota), reusing persona roles, persisted via vibemap_create_user_story. Hands off to author_criteria.",
     arguments: [PROJECT_ARG],
   },
   {

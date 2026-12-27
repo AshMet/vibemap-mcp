@@ -753,7 +753,11 @@ export const TOOL_DEFINITIONS: Tool[] = [
           enum: ["draft", "has_criteria", "open", "in_progress", "completed"],
         },
         estimatedEffort: { type: "number" },
-        userRole: { type: "string" },
+        userRole: {
+          type: "string",
+          description:
+            "The exact role of an existing persona (its user_role in vibemap_get_project_context). The app links the story to the persona by it.",
+        },
         iWantTo: { type: "string" },
         soThat: { type: "string" },
       },
