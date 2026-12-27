@@ -1,0 +1,52 @@
+name: Publish to MCP Registry
+
+# Publishes server.json to registry.modelcontextprotocol.io, so the registry
+# lists the version that is already on npm. Manual-only, like publish.yml: run it
+# after the npm release. The registry checks that the npm version exists.
+#
+# No secret needed. The registry trusts this repo's GitHub OIDC token for the
+# io.github.AshMet/* namespace.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type 'publish' to confirm. A published version can't be changed."
+        required: true
+        default: ""
+
+permissions:
+  contents: read
+  id-token: write # required for the registry's github-oidc login
+
+env:
+  PUBLISHER_VERSION: v1.8.45
+  PUBLISHER_SHA256: bc5788bfe84a5766eaed844a17116c12dc4ea1e90d840fa2fa723f7561d05a83
+
+jobs:
+  publish:
+    name: Publish server.json
+    if: ${{ github.event.inputs.confirm == 'publish' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check server.json matches package.json
+        run: |
+          version=$(jq -er .version package.json)
+          jq -e --arg v "$version" '.version == $v and all(.packages[]; .version == $v)' server.json
+
+      - name: Install mcp-publisher
+        run: |
+          curl -fsSL -o publisher.tgz "https://github.com/modelcontextprotocol/registry/releases/download/${PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz"
+          echo "${PUBLISHER_SHA256}  publisher.tgz" | sha256sum -c -
+          tar xzf publisher.tgz mcp-publisher
+
+      - name: Validate
+        run: ./mcp-publisher validate
+
+      - name: Log in with GitHub OIDC
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish
+        run: ./mcp-publisher publish
