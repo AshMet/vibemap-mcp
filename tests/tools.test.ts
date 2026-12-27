@@ -172,6 +172,7 @@ describe("MCP Tools", () => {
     "vibemap_resync",
     "vibemap_resolve_drift",
     "vibemap_resolve_code_drift_proposal",
+    "vibemap_update_project_summary",
   ];
 
   describe("handleListTools", () => {
@@ -225,6 +226,7 @@ describe("MCP Tools", () => {
       "new_project",
       "author_spec",
       "author_idea",
+      "author_summary",
       "author_personas",
       "author_features",
       "author_stories",

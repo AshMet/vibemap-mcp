@@ -1,0 +1,269 @@
+/**
+ * Spec authoring on the user's own agent: the project summary tool and prompt,
+ * key-permission errors, tool schemas strict providers accept, and the CLI flags.
+ * Runs the real handlers and client against a mocked HTTP API.
+ */
+import { readFileSync } from "node:fs";
+import { HttpResponse, http } from "msw";
+import { setupServer } from "msw/node";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { handleCallTool, handleListPrompts, handleListTools, resetVibeClient } from "../src/index";
+import { SERVER_VERSION } from "../src/version";
+
+const baseUrl = "http://test-api.vibemap.com";
+const projectId = "11111111-2222-3333-4444-555555555555";
+const server = setupServer();
+
+beforeAll(() => {
+  process.env.VIBEMAP_API_KEY = "test-key";
+  process.env.VIBEMAP_BASE_URL = baseUrl;
+  resetVibeClient();
+  server.listen({ onUnhandledRequest: "error" });
+});
+afterEach(() => server.resetHandlers());
+afterAll(() => {
+  server.close();
+  delete process.env.VIBEMAP_BASE_URL;
+  resetVibeClient();
+});
+
+const call = (name: string, args: Record<string, unknown>) =>
+  handleCallTool({ method: "tools/call", params: { name, arguments: args } } as any) as Promise<any>;
+
+const tool = async (name: string) => {
+  const found = (await handleListTools()).tools.find((t) => t.name === name);
+  expect(found, `${name} is listed`).toBeDefined();
+  return found as any;
+};
+
+const summaryRoute = `${baseUrl}/api/mcp/project-summary`;
+
+describe("vibemap_update_project_summary", () => {
+  it("PUTs { projectId, summary } and returns the updated fields", async () => {
+    const summary = {
+      executiveSummary: "A booking product.",
+      coreCapabilities: ["Booking"],
+      targetAudience: { primary: ["Member"] },
+      userWorkflows: [{ workflowName: "Book", description: "Books a slot", userType: "Member" }],
+      // "objects or arrays": the other shape is accepted too
+      goals: ["Fill the calendar"],
+    };
+    let body: unknown;
+    server.use(
+      http.put(summaryRoute, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ success: true, projectId, updatedFields: Object.keys(summary) });
+      })
+    );
+
+    const result = await call("vibemap_update_project_summary", { projectId, summary });
+
+    expect(body).toEqual({ projectId, summary });
+    expect(JSON.parse(result.content[0].text).updatedFields).toEqual(Object.keys(summary));
+  });
+
+  it.each([
+    ["no fields", {}],
+    ["an unknown field", { executive_summary: "x" }],
+    ["a wrong type", { coreCapabilities: "Booking" }],
+  ])("rejects %s without calling the app", async (_label, summary) => {
+    await expect(call("vibemap_update_project_summary", { projectId, summary })).rejects.toThrow(
+      /Invalid parameters/
+    );
+  });
+
+  it("rejects a projectId that is not a uuid", async () => {
+    await expect(
+      call("vibemap_update_project_summary", { projectId: "p1", summary: { projectType: "x" } })
+    ).rejects.toThrow(/Invalid parameters: projectId/);
+  });
+
+  it("says so when the app has no such route (HTML 404)", async () => {
+    server.use(
+      http.put(summaryRoute, () => new HttpResponse("<html>Not found</html>", { status: 404 }))
+    );
+    await expect(
+      call("vibemap_update_project_summary", { projectId, summary: { projectType: "x" } })
+    ).rejects.toThrow(/does not support updating the project summary/);
+  });
+
+  it("keeps the app's own message on a JSON 404", async () => {
+    server.use(
+      http.put(summaryRoute, () =>
+        HttpResponse.json({ error: "Project not found or access denied" }, { status: 404 })
+      )
+    );
+    await expect(
+      call("vibemap_update_project_summary", { projectId, summary: { projectType: "x" } })
+    ).rejects.toThrow("Tool 'vibemap_update_project_summary' failed: Project not found or access denied");
+  });
+
+  it("is described as running on the user's own agent, with no VibeMap tokens", async () => {
+    const t = await tool("vibemap_update_project_summary");
+    expect(t.description).toMatch(/your own (agent|model)/i);
+    expect(t.description).toMatch(/no VibeMap tokens/i);
+    expect(t.inputSchema.required).toEqual(["projectId", "summary"]);
+    expect(Object.keys(t.inputSchema.properties.summary.properties)).toHaveLength(16);
+  });
+});
+
+describe("prompts", () => {
+  it("lists author_summary before author_personas, with a required projectId", async () => {
+    const { prompts } = await handleListPrompts();
+    const names = prompts.map((p) => p.name);
+    expect(names.indexOf("author_summary")).toBeGreaterThan(-1);
+    expect(names.indexOf("author_summary")).toBeLessThan(names.indexOf("author_personas"));
+    expect(prompts.find((p) => p.name === "author_summary")?.arguments).toEqual([
+      expect.objectContaining({ name: "projectId", required: true }),
+    ]);
+  });
+
+  it("describes what new_project now does", async () => {
+    const { prompts } = await handleListPrompts();
+    const d = prompts.find((p) => p.name === "new_project")?.description ?? "";
+    expect(d).toMatch(/summary/i);
+    expect(d).toMatch(/one starter persona per role/i);
+    expect(d).toMatch(/pauses for review/i);
+  });
+
+  it("asks for coverage, not a quota, in author_criteria", async () => {
+    const { prompts } = await handleListPrompts();
+    const d = prompts.find((p) => p.name === "author_criteria")?.description ?? "";
+    expect(d).toMatch(/genuinely distinct scenario/i);
+    expect(d).not.toMatch(/at minimum/i);
+  });
+});
+
+describe("metering and key permission", () => {
+  it("says vibemap_analyze_codebase is metered and names the free path", async () => {
+    const d = (await tool("vibemap_analyze_codebase")).description;
+    expect(d).toContain("METERED");
+    expect(d).toContain("author_spec");
+    expect(d).toMatch(/VibeMap AI turned on/);
+  });
+
+  it("says the same about the key permission on the agent and gen_* prompts", async () => {
+    expect((await tool("vibemap_agent")).description).toMatch(/VibeMap AI turned on/);
+    const { prompts } = await handleListPrompts();
+    for (const p of prompts.filter((x) => x.name.startsWith("gen_"))) {
+      expect(p.description).toMatch(/VibeMap AI turned on/);
+    }
+  });
+
+  it("does not send new projects to the metered analysis", async () => {
+    expect((await tool("vibemap_create_project")).description).toContain("author_spec");
+  });
+
+  it.each(["message", "error"])(
+    "passes a HOSTED_AI_NOT_ALLOWED refusal through intact (%s field)",
+    async (field) => {
+      const message = "This API key cannot use VibeMap AI. Turn it on for the key, or author with your own agent.";
+      server.use(
+        http.post(`${baseUrl}/api/mcp/agent`, () =>
+          HttpResponse.json({ code: "HOSTED_AI_NOT_ALLOWED", [field]: message }, { status: 403 })
+        )
+      );
+      await expect(call("vibemap_agent", { projectId, message: "hi" })).rejects.toThrow(
+        `Tool 'vibemap_agent' failed: ${message}`
+      );
+    }
+  );
+});
+
+describe("user stories", () => {
+  it("tells the agent to use an existing persona's exact role", async () => {
+    const t = await tool("vibemap_create_user_story");
+    expect(t.inputSchema.properties.userRole.description).toMatch(/exact.*existing persona/i);
+  });
+
+  it("passes through a warning in the response", async () => {
+    server.use(
+      http.post(`${baseUrl}/api/crud/user-stories`, () =>
+        HttpResponse.json({ id: "s1", warning: "No persona has the role 'x'." })
+      )
+    );
+    const result = await call("vibemap_create_user_story", {
+      featureId: "f1",
+      title: "t",
+      description: "d",
+      userRole: "x",
+    });
+    expect(JSON.parse(result.content[0].text).warning).toBe("No persona has the role 'x'.");
+  });
+});
+
+describe("tool input schemas are accepted by strict providers", () => {
+  // Content fields whose names depend on the entity being changed.
+  const FREE_FORM = new Set(["vibemap_propose_spec_change.fields"]);
+  const UNSUPPORTED = ["$ref", "anyOf", "oneOf", "allOf", "not", "additionalProperties"];
+
+  function problems(node: any, path: string): string[] {
+    const out: string[] = [];
+    for (const key of UNSUPPORTED) if (key in node) out.push(`${path}: uses ${key}`);
+    if (typeof node.type !== "string") out.push(`${path}: type must be one string`);
+    if (node.enum && node.type !== "string") out.push(`${path}: enum on a non-string`);
+    if (node.type === "array") {
+      if (!node.items) out.push(`${path}: array without items`);
+      else out.push(...problems(node.items, `${path}[]`));
+    }
+    if (node.type === "object") {
+      const props = node.properties;
+      // A top-level empty object is how a tool with no arguments is declared.
+      if (path.includes(".") && !FREE_FORM.has(path) && !Object.keys(props ?? {}).length) {
+        out.push(`${path}: object without properties`);
+      }
+      for (const r of node.required ?? []) {
+        if (!props?.[r]) out.push(`${path}: required '${r}' is not a property`);
+      }
+      for (const [k, v] of Object.entries(props ?? {})) out.push(...problems(v, `${path}.${k}`));
+    }
+    return out;
+  }
+
+  it("has no shape they reject, in any tool", async () => {
+    const { tools } = await handleListTools();
+    expect(tools.flatMap((t) => problems(t.inputSchema, t.name))).toEqual([]);
+  });
+
+  it("describes code map nodes and edges as the app validates them", async () => {
+    const map = (await tool("vibemap_submit_code_map")).inputSchema.properties.map;
+    const node = map.properties.nodes.items;
+    expect(node.required).toEqual(["id", "label", "kind", "path", "layer"]);
+    expect(node.properties.kind.enum).toEqual(["page", "api", "model", "service", "module", "config"]);
+    expect(node.properties.layer.enum).toEqual(["ui", "api", "data", "services", "shared"]);
+    const edge = map.properties.edges.items;
+    expect(edge.required).toEqual(["source", "target", "kind"]);
+    expect(edge.properties.kind.enum).toEqual(["imports", "routes", "reads", "writes"]);
+  });
+});
+
+describe("command line", () => {
+  it("--version prints the package version and exits without a key", async () => {
+    const argv = process.argv;
+    const key = process.env.VIBEMAP_API_KEY;
+    delete process.env.VIBEMAP_API_KEY;
+    process.argv = ["node", "cli.js", "--version"];
+    const written: string[] = [];
+    const out = vi.spyOn(process.stdout, "write").mockImplementation(((s: string) => {
+      written.push(s);
+      return true;
+    }) as any);
+    const exit = vi.spyOn(process, "exit").mockImplementation(((code?: number) => {
+      throw new Error(`exit ${code}`);
+    }) as any);
+    try {
+      await expect(import("../src/cli")).rejects.toThrow("exit 0");
+      expect(written.join("")).toBe(`${SERVER_VERSION}\n`);
+    } finally {
+      out.mockRestore();
+      exit.mockRestore();
+      process.argv = argv;
+      process.env.VIBEMAP_API_KEY = key;
+    }
+  });
+
+  it("the startup banner prints the real version", () => {
+    const src = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
+    expect(src).toContain("VibeMap MCP Server v${SERVER_VERSION} running");
+  });
+});

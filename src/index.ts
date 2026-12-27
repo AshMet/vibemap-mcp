@@ -62,6 +62,41 @@ const CreateProjectSchema = z.object({
     .max(20000),
 });
 
+// The app validates the values; this settles the field names and basic shapes.
+// Strict, so a misspelled field is an error rather than silently dropped.
+const SummaryText = z.string().optional();
+const SummaryList = z.array(z.string()).optional();
+const SummaryJson = z
+  .union([z.record(z.string(), z.unknown()), z.array(z.unknown())])
+  .optional();
+
+const UpdateProjectSummarySchema = z.object({
+  projectId: z
+    .string()
+    .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "must be a UUID"),
+  summary: z
+    .object({
+      projectType: SummaryText,
+      executiveSummary: SummaryText,
+      coreValueProposition: SummaryText,
+      keyDifferentiators: SummaryList,
+      targetAudience: SummaryJson,
+      businessContext: SummaryJson,
+      technicalContext: SummaryJson,
+      coreCapabilities: SummaryList,
+      userWorkflows: SummaryJson,
+      keyInteractions: SummaryList,
+      goals: SummaryJson,
+      risks: SummaryJson,
+      dependencies: SummaryJson,
+      assumptions: SummaryJson,
+      outOfScope: SummaryList,
+      futureConsiderations: SummaryList,
+    })
+    .strict()
+    .refine((s) => Object.keys(s).length > 0, { message: "send at least one summary field" }),
+});
+
 // ── Personas & Pages (spec authoring) ───────────────────────────────────────
 //
 // The MCP surface is uniformly camelCase — including the nested persona blocks.
@@ -905,6 +940,14 @@ export async function handleCallTool(request: CallToolRequest) {
         });
         const clean = stripFields(project, GLOBAL_STRIP);
         return { content: [{ type: "text", text: JSON.stringify(clean, null, 2) }] };
+      }
+
+      // ── vibemap_update_project_summary ─────────────────────────────────────
+      case "vibemap_update_project_summary": {
+        const parsed = UpdateProjectSummarySchema.parse(args);
+        const client = getVibeClient();
+        const result = await client.updateProjectSummary(parsed.projectId, parsed.summary);
+        return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
       }
 
       // ── vibemap_create_persona ─────────────────────────────────────────────
@@ -1809,7 +1852,7 @@ server.setRequestHandler(GetPromptRequestSchema, handleGetPrompt);
 async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  process.stderr.write("VibeMap MCP Server v2.0.0 running on stdio\n");
+  process.stderr.write(`VibeMap MCP Server v${SERVER_VERSION} running on stdio\n`);
 }
 
 if (process.env.NODE_ENV !== "test") {

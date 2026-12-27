@@ -35,13 +35,13 @@ export const PROJECTLESS_PROMPTS = new Set(["new_project"]);
  * the in-app command picker read identically.
  */
 const METERED_NOTE =
-  "Runs VibeMap's own generation pipeline — METERED: it uses VibeMap's models and draws down the project owner's token budget, unlike the author_* prompts which run on YOUR model. Asynchronous: the reply comes back with a sessionId to poll.";
+  "Runs VibeMap's own generation pipeline — METERED: it uses VibeMap's models and draws down the project owner's token budget, unlike the author_* prompts which run on YOUR model. Needs an API key with VibeMap AI turned on. Asynchronous: the reply comes back with a sessionId to poll.";
 
 export const PROMPT_DEFINITIONS: Prompt[] = [
   {
     name: "new_project",
     description:
-      "Create a NEW VibeMap project. Runs a short guided interview (project name, then the five questions VibeMap's web app asks about your product), assembles a strong description, persists it with vibemap_create_project, and hands off to the authoring chain. The only prompt that needs no projectId — start here.",
+      "Create a NEW VibeMap project. Runs a short guided interview (project name, then the five questions VibeMap's web app asks about your product), assembles a strong description, then creates the project, writes the project summary and one starter persona per role, and pauses for review. The only prompt that needs no projectId — start here.",
     arguments: [],
   },
   {
@@ -54,6 +54,12 @@ export const PROMPT_DEFINITIONS: Prompt[] = [
     name: "author_idea",
     description:
       "Author a full product spec from the project IDEA (bring-your-own-agent, idea-first): grounds on the project description + existing spec via VibeMap — no codebase needed. Same personas → … → pages graph.",
+    arguments: [PROJECT_ARG],
+  },
+  {
+    name: "author_summary",
+    description:
+      "Author the PROJECT SUMMARY (bring-your-own-agent): what the product is, who it is for, its scope, goals and risks, persisted via vibemap_update_project_summary. Comes after the project is created and before author_personas.",
     arguments: [PROJECT_ARG],
   },
   {
@@ -77,7 +83,7 @@ export const PROMPT_DEFINITIONS: Prompt[] = [
   {
     name: "author_criteria",
     description:
-      "STAGE 4 of 5 — author just the ACCEPTANCE CRITERIA (bring-your-own-agent): BDD Given/When/Then per story, at minimum a happy path, an error scenario and an edge case, persisted via vibemap_create_acceptance_criterion. Hands off to author_pages.",
+      "STAGE 4 of 5 — author just the ACCEPTANCE CRITERIA (bring-your-own-agent): BDD Given/When/Then per story, one criterion for each genuinely distinct scenario (no quota), persisted via vibemap_create_acceptance_criterion. Hands off to author_pages.",
     arguments: [PROJECT_ARG],
   },
   {

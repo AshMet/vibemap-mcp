@@ -97,6 +97,18 @@ function buildErrorMessage(
   return `${sentence}${need} Upgrade your plan at ${upgradeUrl} to use this.`;
 }
 
+/** A non-2xx answer. `fromApi` is false when the body was not JSON, which is
+ * what a route the instance does not have looks like (an HTML 404 page). */
+class VibeMapHttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly fromApi: boolean
+  ) {
+    super(message);
+  }
+}
+
 // ─── Status types that match the real backend schemas ────────────────────────
 
 export type FeatureStatus = "draft" | "open" | "in_progress" | "completed";
@@ -425,7 +437,11 @@ export class VibeMapClient {
       });
 
       if (!response.ok) {
-        const errorBody = await response.json().catch(() => ({ error: response.statusText }));
+        let fromApi = true;
+        const errorBody = await response.json().catch(() => {
+          fromApi = false;
+          return { error: response.statusText };
+        });
         const body = errorBody as Record<string, unknown>;
         const fullMessage = withErrorDetail(buildErrorMessage(response, body), body);
         // A bare "Unauthorized" is the most confusing failure this server can
@@ -440,7 +456,7 @@ export class VibeMapClient {
               `that VIBEMAP_BASE_URL points at that same instance.`
           );
         }
-        throw new Error(fullMessage);
+        throw new VibeMapHttpError(fullMessage, response.status, fromApi);
       }
 
       return response.json() as Promise<T>;
@@ -597,6 +613,27 @@ export class VibeMapClient {
         since_seq: opts.sinceSeq,
       })}`
     );
+  }
+
+  /** Write project summary fields. Only the fields sent are changed. */
+  async updateProjectSummary(
+    projectId: string,
+    summary: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    try {
+      return await this.request<Record<string, unknown>>("/api/mcp/project-summary", {
+        method: "PUT",
+        body: JSON.stringify({ projectId, summary }),
+      });
+    } catch (err) {
+      if (err instanceof VibeMapHttpError && err.status === 404 && !err.fromApi) {
+        throw new Error(
+          `${this.config.baseUrl} does not support updating the project summary yet ` +
+            "(PUT /api/mcp/project-summary returned 404). Edit the summary in VibeMap instead."
+        );
+      }
+      throw err;
+    }
   }
 
   // ── Pages ────────────────────────────────────────────────────────────────

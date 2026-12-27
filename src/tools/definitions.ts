@@ -22,7 +22,7 @@ export const TOOL_DEFINITIONS: Tool[] = [
   {
     name: "vibemap_create_project",
     description:
-      "Create a new VibeMap project. Use this when starting from an existing codebase — create the project first, then call vibemap_analyze_codebase with the returned project ID.",
+      "Create a new VibeMap project. Use this when starting from an existing codebase — create the project first, then author the spec with the author_spec prompt on your own model (vibemap_analyze_codebase does it on VibeMap's models instead, and is metered).",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     inputSchema: {
       type: "object",
@@ -38,6 +38,210 @@ export const TOOL_DEFINITIONS: Tool[] = [
         },
       },
       required: ["name", "description"],
+    },
+  },
+  {
+    name: "vibemap_update_project_summary",
+    description:
+      "Write a VibeMap project's summary: what the product is, who it is for, its scope, goals and risks. Do this right after vibemap_create_project, before authoring personas. You write it on your own agent and model, so it uses no VibeMap tokens. Send at least one field; only the fields you send are changed, and each one replaces its current value.",
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+    inputSchema: {
+      type: "object",
+      properties: {
+        projectId: { type: "string", description: "The VibeMap project ID (UUID)" },
+        summary: {
+          type: "object",
+          description: "The summary fields to write (at least one)",
+          properties: {
+            projectType: { type: "string", description: "Kind of product, e.g. 'Web Application'" },
+            executiveSummary: { type: "string", description: "Vision, purpose and business value" },
+            coreValueProposition: { type: "string", description: "Why the product is worth building" },
+            keyDifferentiators: {
+              type: "array",
+              description: "What sets it apart",
+              items: { type: "string" },
+            },
+            targetAudience: {
+              type: "object",
+              description: "Every user type the product serves",
+              properties: {
+                primary: { type: "array", items: { type: "string" } },
+                secondary: { type: "array", items: { type: "string" } },
+              },
+            },
+            businessContext: {
+              type: "object",
+              description: "Market context",
+              properties: {
+                marketDemand: { type: "string" },
+                competitiveLandscape: { type: "string" },
+                marketPosition: { type: "string" },
+              },
+            },
+            technicalContext: {
+              type: "object",
+              description: "Architecture, stack, integrations and data",
+              properties: {
+                architecturalConsiderations: {
+                  type: "object",
+                  properties: {
+                    scalabilityRequirements: { type: "string" },
+                    performanceRequirements: { type: "string" },
+                    securityRequirements: { type: "string" },
+                  },
+                },
+                technologyStack: {
+                  type: "object",
+                  properties: {
+                    suggestedFrontend: { type: "array", items: { type: "string" } },
+                    suggestedBackend: { type: "array", items: { type: "string" } },
+                    suggestedDatabase: { type: "array", items: { type: "string" } },
+                    suggestedInfrastructure: { type: "array", items: { type: "string" } },
+                  },
+                },
+                integrationPoints: {
+                  type: "object",
+                  properties: {
+                    externalServices: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                        serviceName: { type: "string" },
+                        purpose: { type: "string" },
+                        criticalityLevel: { type: "string" },
+                        },
+                      },
+                    },
+                    apis: { type: "array", items: { type: "string" } },
+                  },
+                },
+                dataConsiderations: {
+                  type: "object",
+                  properties: {
+                    dataTypes: { type: "array", items: { type: "string" } },
+                    dataVolume: { type: "string" },
+                    dataPrivacy: { type: "string" },
+                  },
+                },
+              },
+            },
+            coreCapabilities: {
+              type: "array",
+              description: "High-level capabilities the product must provide",
+              items: { type: "string" },
+            },
+            userWorkflows: {
+              type: "array",
+              description: "Key user workflows",
+              items: {
+                type: "object",
+                properties: {
+                  workflowName: { type: "string" },
+                  description: { type: "string" },
+                  userType: { type: "string" },
+                },
+              },
+            },
+            keyInteractions: {
+              type: "array",
+              description: "Important user touchpoints",
+              items: { type: "string" },
+            },
+            goals: {
+              type: "object",
+              description: "Goals and how success is measured",
+              properties: {
+                businessGoals: { type: "array", items: { type: "string" } },
+                userGoals: { type: "array", items: { type: "string" } },
+                technicalGoals: { type: "array", items: { type: "string" } },
+                successMetrics: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                    metric: { type: "string" },
+                    target: { type: "string" },
+                    measurementMethod: { type: "string" },
+                    },
+                  },
+                },
+              },
+            },
+            risks: {
+              type: "object",
+              description: "Risks by type",
+              properties: {
+                technical: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                    risk: { type: "string" },
+                    likelihood: { type: "string" },
+                    impact: { type: "string" },
+                    mitigation: { type: "string" },
+                    },
+                  },
+                },
+                business: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                    risk: { type: "string" },
+                    likelihood: { type: "string" },
+                    impact: { type: "string" },
+                    mitigation: { type: "string" },
+                    },
+                  },
+                },
+                operational: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                    risk: { type: "string" },
+                    likelihood: { type: "string" },
+                    impact: { type: "string" },
+                    mitigation: { type: "string" },
+                    },
+                  },
+                },
+              },
+            },
+            dependencies: {
+              type: "object",
+              description: "What the product depends on",
+              properties: {
+                external: { type: "array", items: { type: "string" } },
+                internal: { type: "array", items: { type: "string" } },
+                infrastructure: { type: "array", items: { type: "string" } },
+              },
+            },
+            assumptions: {
+              type: "object",
+              description: "Assumptions by type",
+              properties: {
+                business: { type: "array", items: { type: "string" } },
+                technical: { type: "array", items: { type: "string" } },
+                user: { type: "array", items: { type: "string" } },
+              },
+            },
+            outOfScope: {
+              type: "array",
+              description: "Explicitly not included",
+              items: { type: "string" },
+            },
+            futureConsiderations: {
+              type: "array",
+              description: "Candidates for later versions",
+              items: { type: "string" },
+            },
+          },
+        },
+      },
+      required: ["projectId", "summary"],
     },
   },
   {
@@ -351,7 +555,7 @@ export const TOOL_DEFINITIONS: Tool[] = [
   {
     name: "vibemap_agent",
     description:
-      "Drive VibeMap's full conversational agent for one turn — the same brain as the in-app agent sidebar, entered through MCP. Give it a natural-language `message` (ask a question, or request a change like 'add a persona for admins', 'generate user stories for the billing feature', 'rename the Orders page'). This is METERED: it runs on VibeMap's own models and draws down the project owner's VibeMap token budget — unlike the granular create_*/list_* tools, which run on your agent and are unmetered. Use it when you want VibeMap to do the thinking; use the granular tools when your own agent authors content. CONFIRMATION (two calls): a destructive or sensitive request (deletes, permission changes, paid pipelines) replies with `confirmationRequired: true`, a human-readable `plan`, and an `operationId` — show the plan to the user, then approve with a second call `{ projectId, approveOperationId }` (or `{ projectId, approve: true }`, or a natural 'yes'). Nothing changes until you approve. ASYNC: turns that kick off a generation (features, user stories, schema, business case, …) reply with `generationStarted: true` and start a background job — poll it with vibemap_get_generation_status, then read results with the list_* tools. MEMORY: omit `sessionId` and the agent auto-threads history per project across calls; pass back the `sessionId` from a prior reply to pin a thread.",
+      "Drive VibeMap's full conversational agent for one turn — the same brain as the in-app agent sidebar, entered through MCP. Give it a natural-language `message` (ask a question, or request a change like 'add a persona for admins', 'generate user stories for the billing feature', 'rename the Orders page'). This is METERED: it runs on VibeMap's own models and draws down the project owner's VibeMap token budget — unlike the granular create_*/list_* tools, which run on your agent and are unmetered. Needs an API key with VibeMap AI turned on. Use it when you want VibeMap to do the thinking; use the granular tools when your own agent authors content. CONFIRMATION (two calls): a destructive or sensitive request (deletes, permission changes, paid pipelines) replies with `confirmationRequired: true`, a human-readable `plan`, and an `operationId` — show the plan to the user, then approve with a second call `{ projectId, approveOperationId }` (or `{ projectId, approve: true }`, or a natural 'yes'). Nothing changes until you approve. ASYNC: turns that kick off a generation (features, user stories, schema, business case, …) reply with `generationStarted: true` and start a background job — poll it with vibemap_get_generation_status, then read results with the list_* tools. MEMORY: omit `sessionId` and the agent auto-threads history per project across calls; pass back the `sessionId` from a prior reply to pin a thread.",
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
     inputSchema: {
       type: "object",
@@ -410,7 +614,6 @@ export const TOOL_DEFINITIONS: Tool[] = [
               nodeId: { type: "string", description: "code_unit only: the code map node id" },
             },
             required: ["kind"],
-            additionalProperties: false,
           },
         },
       },
@@ -521,7 +724,11 @@ export const TOOL_DEFINITIONS: Tool[] = [
         title: { type: "string" },
         description: { type: "string" },
         priority: { type: "string", enum: ["high", "medium", "low"], default: "medium" },
-        userRole: { type: "string", description: "e.g., 'admin', 'developer', 'guest'" },
+        userRole: {
+          type: "string",
+          description:
+            "The exact role of an existing persona (its user_role in vibemap_get_project_context). The app links the story to the persona by it.",
+        },
         iWantTo: { type: "string", description: "What the user wants to do" },
         soThat: { type: "string", description: "The benefit / outcome" },
         estimatedEffort: { type: "number", default: 0 },
@@ -1114,7 +1321,7 @@ export const TOOL_DEFINITIONS: Tool[] = [
   {
     name: "vibemap_analyze_codebase",
     description:
-      "Scan a local codebase and submit it to VibeMap for AI-powered reverse engineering. The server-side generation persists FEATURES from the code digest. It does NOT persist user stories or acceptance criteria — after the features task completes (poll vibemap_get_generation_status), create those yourself with vibemap_create_user_story and vibemap_create_acceptance_criterion, using your full codebase access for accuracy. Returns a sessionId to poll.",
+      "METERED: runs on VibeMap's own models and draws down the project owner's VibeMap token budget, and needs an API key with VibeMap AI turned on. The author_spec prompt does the same job on your own model for free, so prefer it unless the user asks for VibeMap's generation. Scans a local codebase and submits it to VibeMap for AI-powered reverse engineering. The server-side generation persists FEATURES from the code digest. It does NOT persist user stories or acceptance criteria — after the features task completes (poll vibemap_get_generation_status), create those yourself with vibemap_create_user_story and vibemap_create_acceptance_criterion, using your full codebase access for accuracy. Returns a sessionId to poll.",
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     inputSchema: {
       type: "object",
@@ -1148,9 +1355,45 @@ export const TOOL_DEFINITIONS: Tool[] = [
           description:
             "{ nodes: [{id,label,kind,path,layer,summary?}], edges: [{source,target,kind}], stats?: {totalFiles,scannedAt} }",
           properties: {
-            nodes: { type: "array" },
-            edges: { type: "array" },
-            stats: { type: "object" },
+            nodes: {
+              type: "array",
+              minItems: 1,
+              maxItems: 500,
+              items: {
+                type: "object",
+                properties: {
+                  id: { type: "string", description: "Unique id, the repo-relative path (max 300)" },
+                  label: { type: "string", description: "Display name (max 120)" },
+                  kind: {
+                    type: "string",
+                    enum: ["page", "api", "model", "service", "module", "config"],
+                  },
+                  path: { type: "string", description: "Repo-relative path (max 500)" },
+                  layer: { type: "string", enum: ["ui", "api", "data", "services", "shared"] },
+                  summary: { type: "string", description: "What the unit does (max 500)" },
+                  hidden: { type: "boolean", description: "Keep a unit the user has hidden hidden" },
+                },
+                required: ["id", "label", "kind", "path", "layer"],
+              },
+            },
+            edges: {
+              type: "array",
+              maxItems: 2000,
+              description: "Every source and target must be a node id",
+              items: {
+                type: "object",
+                properties: {
+                  source: { type: "string", description: "Node id" },
+                  target: { type: "string", description: "Node id" },
+                  kind: { type: "string", enum: ["imports", "routes", "reads", "writes"] },
+                },
+                required: ["source", "target", "kind"],
+              },
+            },
+            stats: {
+              type: "object",
+              properties: { totalFiles: { type: "number" }, scannedAt: { type: "string" } },
+            },
           },
           required: ["nodes", "edges"],
         },
@@ -1246,7 +1489,53 @@ export const TOOL_DEFINITIONS: Tool[] = [
         features: {
           type: "array",
           description: "Features to import (1-500), each with its stories and their criteria",
-          items: { type: "object" },
+          items: {
+            type: "object",
+            properties: {
+              clusterId: { type: "string", description: "Cluster id from the extracted facts" },
+              name: { type: "string" },
+              description: { type: "string" },
+              priority: { type: "string" },
+              category: { type: "string" },
+              complexity: { type: "string" },
+              effort: { type: "string" },
+              businessValue: { type: "string" },
+              sourceFiles: { type: "array", items: { type: "string" } },
+              stories: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    slug: { type: "string" },
+                    userRole: { type: "string" },
+                    iWantTo: { type: "string" },
+                    soThat: { type: "string" },
+                    description: { type: "string" },
+                    priority: { type: "string" },
+                    sourceFiles: { type: "array", items: { type: "string" } },
+                    acceptanceCriteria: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          given: { type: "string" },
+                          when: { type: "string" },
+                          then: { type: "string" },
+                          description: { type: "string" },
+                          scenarioCategory: { type: "string" },
+                          elementLabel: { type: "string" },
+                          sourceFiles: { type: "array", items: { type: "string" } },
+                        },
+                        required: ["given", "when", "then", "sourceFiles"],
+                      },
+                    },
+                  },
+                  required: ["userRole", "iWantTo", "soThat", "sourceFiles", "acceptanceCriteria"],
+                },
+              },
+            },
+            required: ["clusterId", "name", "sourceFiles", "stories"],
+          },
         },
       },
       required: ["projectId", "features"],

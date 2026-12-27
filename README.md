@@ -81,23 +81,25 @@ Same format as Cursor. Add to your Windsurf MCP settings file and restart.
 | Variable | Description | Default |
 |---|---|---|
 | `VIBEMAP_API_KEY` | Your Personal Access Token (`vm_...`) | **Required** |
-| `VIBEMAP_BASE_URL` | VibeMap instance URL | `http://localhost:3000` |
+| `VIBEMAP_BASE_URL` | VibeMap instance URL | `https://vibemap.ai` |
 
 ## Tools
 
-The server exposes **57 tools** via the `vibemap_` prefix.
+The server exposes **58 tools** via the `vibemap_` prefix.
 
 **Projects & context**
 
 | Tool | Description |
 |---|---|
 | `vibemap_list_projects` | List all your projects |
-| `vibemap_create_project` | Create a new project (use before `analyze_codebase`) |
+| `vibemap_create_project` | Create a new project |
+| `vibemap_update_project_summary` | Write the project summary on your own agent (no VibeMap tokens) |
 | `vibemap_get_project_context` | Load full project specs into agent context |
 | `vibemap_get_atomic_blueprint` | Get the code-shaped blueprint of the whole project (large; for scaffolds and audits, not for building a single ticket: use `vibemap_get_criterion_context` there) |
 | `vibemap_list_access_rules` | List table- and page-level access rules (with `op_conditions`) for RLS + auth |
 | `vibemap_get_analytics_plan` | Get the analytics tracking plan: the events to emit, where each fires (client action or server write), and typed properties |
 | `vibemap_get_page_source` | Retrieve a page and its section source code |
+| `vibemap_get_review_plan` | The ordered list of what stands between a project and being ready to build |
 
 **Personas & pages (spec authoring)**
 
@@ -111,7 +113,7 @@ The server exposes **57 tools** via the `vibemap_` prefix.
 
 | Tool | Description |
 |---|---|
-| `vibemap_agent` | Drive VibeMap's full conversational agent for one turn (same brain as the in-app chat). Metered — uses VibeMap tokens. Destructive turns return a plan + `operationId` to approve in a second call; long generations run in the background (poll `get_generation_status`). Optional `refs` point the agent at specific features, pages, files, etc. (context only) |
+| `vibemap_agent` | Drive VibeMap's full conversational agent for one turn (same brain as the in-app chat). Metered — uses VibeMap tokens, and needs a key with VibeMap AI turned on. Destructive turns return a plan + `operationId` to approve in a second call; long generations run in the background (poll `get_generation_status`). Optional `refs` point the agent at specific features, pages, files, etc. (context only) |
 
 **Features**
 
@@ -176,7 +178,7 @@ The server exposes **57 tools** via the `vibemap_` prefix.
 | Tool | Description |
 |---|---|
 | `vibemap_scan_codebase` | Walk a local directory |
-| `vibemap_analyze_codebase` | Reverse-engineer a codebase into VibeMap assets |
+| `vibemap_analyze_codebase` | Reverse-engineer a codebase into features on VibeMap's models. Metered, and needs a key with VibeMap AI turned on; `author_spec` does the job on your own model for free |
 | `vibemap_submit_code_map` | Submit a structural code map (nodes/edges) rendered on the project's Code page |
 | `vibemap_get_code_map` | Fetch the project's current code map (status, nodes/edges, sync anchor + drift) |
 | `vibemap_get_generation_status` | Poll AI generation task status |
@@ -201,9 +203,10 @@ The server also exposes **prompts** — invocable workflows your IDE surfaces as
 
 | Prompt | Args | Description |
 |---|---|---|
-| `new_project` | — | Guided interview that creates a new VibeMap project. Start here |
+| `new_project` | — | Guided interview, then creates the project, writes the summary and one starter persona per role, and pauses for review. Start here |
 | `author_spec` | `projectId`, `localPath?` | Author the full spec graph from your local codebase (bring-your-own-agent, code-first) |
 | `author_idea` | `projectId` | Author the full spec graph from the project idea (bring-your-own-agent, idea-first) |
+| `author_summary` | `projectId` | Write the project summary, before the personas |
 | `author_personas` | `projectId` | Stage 1 of 5 — author just the personas |
 | `author_features` | `projectId` | Stage 2 of 5 — author just the features |
 | `author_stories` | `projectId` | Stage 3 of 5 — author just the user stories |
@@ -218,10 +221,14 @@ The server also exposes **prompts** — invocable workflows your IDE surfaces as
 | `resync` | `projectId`, `localPath?` | Bring an imported project up to date and stage drift proposals for review |
 | `build_sprint` | `projectId` | Build the ready work test first while the board follows live; CI verifies, the agent never marks anything done |
 | `release_next` | `projectId` | Build the next release: new and modified items, and delete what was removed |
+| `vibemap-architect` | `projectId` | Crew role: write the architecture and sprint plan |
+| `vibemap-backend` | `projectId` | Crew role: build the backend criteria test first |
+| `vibemap-frontend` | `projectId` | Crew role: build the page and interaction criteria |
+| `vibemap-qa` | `projectId` | Crew role: harden the tests and review each fill |
 
 ### `gen_*` — run VibeMap's own generators
 
-The `author_*` prompts above run on **your** model: your agent does the thinking and VibeMap just stores the result. The `gen_*` prompts are the other half — they run VibeMap's hosted generation pipelines, the same ones behind the app's `/gen-…` slash commands. They are **metered** (they draw down the project owner's VibeMap token budget) and **asynchronous** (you get a `sessionId` back and poll `vibemap_get_generation_status`).
+The `author_*` prompts above run on **your** model: your agent does the thinking and VibeMap just stores the result. The `gen_*` prompts are the other half — they run VibeMap's hosted generation pipelines, the same ones behind the app's `/gen-…` slash commands. They are **metered** (they draw down the project owner's VibeMap token budget, and need a key with VibeMap AI turned on) and **asynchronous** (you get a `sessionId` back and poll `vibemap_get_generation_status`).
 
 | Prompt | Args | Description |
 |---|---|---|
