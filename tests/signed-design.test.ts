@@ -187,6 +187,41 @@ describe("vibemap_check_design", () => {
   });
 });
 
+describe("the files around the page", () => {
+  const sent = () =>
+    client.checkDesign.mock.calls[0][1].files
+      .map((f: { key: string }) => f.key)
+      .filter((k: string) => k.startsWith("around:"));
+
+  it("sends the layouts that load a part of the design, however deep, and no others", async () => {
+    await get();
+    put("app/dives/[id]/page.tsx", 'import P from "@/components/sections/dives/PageDesign";');
+    put("app/dives/layout.tsx", 'import { Shell } from "@/components/shell";');
+    put("components/shell/index.tsx", 'import H from "../sections/dives/Hero";');
+    put("app/layout.tsx", 'import "./globals.css";\nimport "server-only";');
+    put("app/globals.css", '@import "tailwindcss";\n@import "./vibemap-theme.css";');
+    put("app/other/layout.tsx", 'import "../vibemap-theme.css";');
+    await check();
+    expect(sent().sort()).toEqual(["around:app/globals.css", "around:components/shell/index.tsx"]);
+  });
+
+  it("does not follow an import out of the repository", async () => {
+    await get();
+    fs.writeFileSync(path.join(outside, "x.tsx"), 'import "./vibemap-theme.css"');
+    put("app/dives/[id]/page.tsx", `import "../../../../${path.basename(outside)}/x";`);
+    await check();
+    expect(sent()).toEqual([]);
+  });
+
+  it("warns when the project uses another Tailwind than the design", async () => {
+    await get();
+    put("package.json", '{"devDependencies":{"tailwindcss":"^4.1.0"}}');
+    expect((await check()).not_checked.join()).toContain("uses Tailwind 4");
+    put("package.json", '{"dependencies":{"tailwindcss":"3.4.1"}}');
+    expect((await check()).not_checked.join()).not.toContain("uses Tailwind");
+  });
+});
+
 it("names the route file as Next.js does", () => {
   expect(defaultRouteFile("", "/")).toBe("app/page.tsx");
   expect(defaultRouteFile("src/", "/a/:id/edit")).toBe("src/app/a/[id]/edit/page.tsx");

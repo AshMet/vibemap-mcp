@@ -144,7 +144,7 @@ async function getSignedDesign(client: DesignClient, args: unknown) {
       ? {
           kept,
           kept_note:
-            "These files already existed with other contents, so they were left alone. For a page, section, header, sidebar, footer or theme file, bring yours in line with signed_source and keep any behaviour you added. If another page uses a different header, sidebar or footer under the same name, save this one under a new name and give vibemap_check_design its path with files. For a support file (components/ui, components/studio), the project's own version may look different from the one the design was signed with: compare them.",
+            "These files already existed with other contents, so they were left alone. For a page, section, header, sidebar, footer or theme file, bring yours in line with signed_source and keep any behaviour you added. If another page uses a different header, sidebar or footer under the same name, save this one under a new name and give vibemap_check_design its path with files. For a support file (components/ui, components/studio), the project's own version may look different from the one the design was signed with: compare them, and when other pages depend on yours, save the signed one under a new name and import that in the design's files.",
         }
       : {}),
   });
@@ -180,12 +180,16 @@ async function checkDesign(client: DesignClient, args: unknown) {
   const routeSource = route ? readUiFile(root, route, ROUTE_FILE) : null;
   if (routeFile && routeSource === null) throw invalid(`${routeFile} does not exist`);
   if (route && routeSource !== null) built.push({ key: "route", path: route, source: routeSource });
+  if (route && routeSource !== null) {
+    built.push(...filesAround(root, route, built.map((f) => f.path)));
+  }
   if (built.length === 0) {
     throw invalid(
       `none of the design's files are in ${root}. Call vibemap_get_signed_design first, or say where they are with files.`
     );
   }
 
+  const tailwind = tailwindMajor(root);
   const report = await client.checkDesign(pageId, {
     designHash: signed.design.design_hash,
     files: built,
@@ -198,6 +202,11 @@ async function checkDesign(client: DesignClient, args: unknown) {
     ...report,
     not_checked: [
       ...notChecked,
+      ...(tailwind && tailwind !== DESIGN_TAILWIND
+        ? [
+            `This project uses Tailwind ${tailwind} and the design was made for Tailwind ${DESIGN_TAILWIND}: spacing between a label and its field, field backgrounds and small shadows can differ by a few pixels. Compare the page on screen.`,
+          ]
+        : []),
       ...support.map((p) => `${p} is missing or differs from the one the design was signed with`),
     ],
   });
@@ -211,6 +220,70 @@ export function defaultRouteFile(prefix: string, pagePath: string | null): strin
     .filter(Boolean)
     .map((p) => (p.startsWith(":") ? `[${p.slice(1)}]` : p));
   return `${prefix}${["app", ...parts, "page.tsx"].join("/")}`;
+}
+
+/** The version the signed files are written for: the one VibeMap's own export uses. */
+const DESIGN_TAILWIND = 3;
+
+function tailwindMajor(root: string): number | null {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+    const range = pkg.dependencies?.tailwindcss ?? pkg.devDependencies?.tailwindcss;
+    const major = /\d+/.exec(String(range ?? ""))?.[0];
+    return major ? Number(major) : null;
+  } catch {
+    return null;
+  }
+}
+
+const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*|@import\s+(?:url\(\s*)?)["']([^"'\n]+)["']/g;
+const MAX_AROUND = 150;
+
+/**
+ * The files the page's route is drawn with that import a part of the design: the route, its
+ * layouts, and what those import, followed inside the repository. Shows the check that the header
+ * is on the page and the theme is loaded, however the app is put together.
+ */
+export function filesAround(root: string, route: string, design: readonly string[]) {
+  const queue: string[] = [route];
+  for (let dir = path.posix.dirname(route); dir !== "."; dir = path.posix.dirname(dir)) {
+    for (const name of ["layout", "template", "_app", "_layout", "main", "App"]) {
+      for (const ext of ["tsx", "jsx", "ts", "js"]) queue.push(`${dir}/${name}.${ext}`);
+    }
+  }
+  const parts = new Set(design);
+  const prefix = sourcePrefix(root);
+  const seen = new Set<string>();
+  const out: { key: string; path: string; source: string }[] = [];
+  let read = 0;
+  while (queue.length > 0 && read < MAX_AROUND) {
+    const file = queue.shift() as string;
+    if (seen.has(file)) continue;
+    seen.add(file);
+    let source: string | null = null;
+    try {
+      source = readUiFile(root, file, /\.(tsx|ts|jsx|js|css)$/);
+    } catch {
+      // Outside the repository, too large or not a file: nothing to follow.
+    }
+    if (source === null) continue;
+    read++;
+    let uses = false;
+    for (const [, spec] of source.matchAll(IMPORT)) {
+      const base = /^(?:@|~)\//.test(spec)
+        ? prefix + spec.slice(2)
+        : spec.startsWith(".")
+          ? path.posix.join(path.posix.dirname(file), spec)
+          : null;
+      if (base === null) continue;
+      const found = [base, `${base}.tsx`, `${base}.ts`, `${base}.jsx`, `${base}.js`, `${base}/index.tsx`, `${base}/index.ts`];
+      if (found.some((f) => parts.has(f))) uses = true;
+      // The design's own files are sent under their own keys.
+      queue.push(...found.filter((f) => !parts.has(f)));
+    }
+    if (uses && file !== route) out.push({ key: `around:${file}`, path: file, source });
+  }
+  return out;
 }
 
 export async function handleSignedDesignTool(
