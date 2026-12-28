@@ -49,11 +49,14 @@ function renderZodFormatted(details: unknown): string | undefined {
   return parts.length > 0 ? parts.join("; ") : undefined;
 }
 
-/** Appends a compact rendering of `issues`/`details` to a base error message,
- * if either is present on the parsed error body. Returns `message` unchanged
- * otherwise. */
+/** Appends a compact rendering of `issues`/`details`, or the plain sentence in
+ * `detail` (what to do next), to a base error message, if one is present on the
+ * parsed error body. Returns `message` unchanged otherwise. */
 function withErrorDetail(message: string, errorBody: Record<string, unknown>): string {
-  const detail = renderZodIssues(errorBody.issues) ?? renderZodFormatted(errorBody.details);
+  const detail =
+    renderZodIssues(errorBody.issues) ??
+    renderZodFormatted(errorBody.details) ??
+    asNonEmptyString(errorBody.detail);
   return detail ? `${message} (${detail})` : message;
 }
 

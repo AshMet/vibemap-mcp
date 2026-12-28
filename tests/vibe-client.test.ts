@@ -791,6 +791,21 @@ describe("VibeMapClient", () => {
       );
     });
 
+    it("appends a plain `detail` sentence, so a refusal says what to do next", async () => {
+      server.use(
+        http.post(`${baseUrl}/api/mcp/code-map`, () =>
+          HttpResponse.json(
+            { error: "design_differs", detail: "Fix them and run vibemap_check_design again." },
+            { status: 409 }
+          )
+        )
+      );
+
+      await expect(client.submitCodeMap("proj-1", {})).rejects.toThrow(
+        "design_differs (Fix them and run vibemap_check_design again.)"
+      );
+    });
+
     it("still embellishes 401s with the per-instance rule AND any issues present", async () => {
       server.use(
         http.get(`${baseUrl}/api/crud/projects`, () =>
