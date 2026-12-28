@@ -13,6 +13,7 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { handleImportTool } from "./import/tools.js";
+import { handleSignedDesignTool } from "./signed-design.js";
 import { formatPageSourceResponse, type PageRecord } from "./page-source.js";
 import {
   PROJECTLESS_PROMPTS,
@@ -1778,6 +1779,8 @@ see evidence for — do not invent features the code does not support.
       default: {
         const imported = await handleImportTool(name, args, getVibeClient);
         if (imported) return imported;
+        const design = await handleSignedDesignTool(name, args, getVibeClient);
+        if (design) return design;
         throw new McpError(ErrorCode.MethodNotFound, `Unknown tool: ${name}`);
       }
     }

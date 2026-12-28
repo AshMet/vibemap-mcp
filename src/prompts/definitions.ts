@@ -313,13 +313,14 @@ You build the page, interaction and client-state work the sprint plan gives the 
 
 ## Inputs
 1. \`AGENTS.md\`, \`docs/architecture.md\`, the relevant \`docs/decisions/*\`, \`docs/sprints/sprint-N.md\` §Plan (your work items are the ones owned by \`fe\`) and §Contracts (the backend's contract note: build against it, never around it).
-2. \`vibemap_get_criterion_context\` for each criterion you build, and \`vibemap_get_page_source\` for the approved page design.
+2. \`vibemap_get_criterion_context\` for each criterion you build, and its page's design: when the context says \`design.state\` is \`signed\`, call \`vibemap_get_signed_design\` to put the design a person signed off into the repo. Otherwise \`vibemap_get_page_source\` returns the current design, which nobody has signed off.
 3. The tests QA hardened for each criterion: they judge your work. Make them pass; do not weaken them.
 
 ## Design-locked files
-The page UI files generated from the approved design are the design source of truth. \`AGENTS.md\` or the sprint doc lists them; if a page's generated UI file is not listed, treat it as locked.
+The page UI files generated from the page's design are the design source of truth. \`AGENTS.md\` or the sprint doc lists them; if a page's generated UI file is not listed, treat it as locked.
 - **You may add behaviour only:** event handlers, data binding, the loading, empty and error states the spec asks for, and imports.
 - **You may never change layout, markup structure, classes or design tokens** in a locked file. QA compares the element tree and class values of every locked file against your diff and rejects any other change.
+- For a signed-off page, run \`vibemap_check_design\` with your criterion IDs before you ask QA, and fix every difference it lists. A criterion whose latest check found differences cannot be submitted.
 - If a criterion genuinely needs an element the design lacks, do not add it: \`vibemap_ask_user\` on the criterion and write a decision note.
 
 ## Outputs
@@ -351,7 +352,7 @@ For every criterion in the story, run the **mutation proof**, executing each ste
 3. Run it again and confirm it fails. Keep that output.
 4. Restore the code and confirm the test is green again.
 
-Then check the design-locked files (element tree and class values unchanged apart from added attributes, handlers and conditional children; list anything else as \`structural_violations\`) and, when you can render the page, compare it against the approved design (\`visual\`; set \`checked: false\` when you could not).
+Then check the design-locked files (element tree and class values unchanged apart from added attributes, handlers and conditional children; list anything else as \`structural_violations\`). For a signed-off page, run \`vibemap_check_design\` yourself on the developer's code: differences are a reject. When you can render the page, also compare it against the page's design (\`visual\`; set \`checked: false\` when you could not).
 
 **Accept only when every proof was reproduced**: \`accepted\` and \`mutation_proofs_reproduced\` both true. A proof you could not run is not reproduced, so it is a reject. A reject goes back to the developer with notes. Record the \`qa_verdict\` payload and write the verdict in \`docs/sprints/sprint-N.md\` §Review, citing criteria by ID.
 

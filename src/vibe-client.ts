@@ -394,6 +394,27 @@ export interface ResolveDriftData {
 
 const IMPORT_TIMEOUT_MS = 300_000;
 
+export interface SignedDesignFile {
+  key: string;
+  kind: string;
+  name: string;
+  path: string;
+  source: string;
+}
+
+export interface SignedDesign {
+  page: { id: string; name: string; path: string | null };
+  design: {
+    state: "signed" | "reopened" | "withdrawn" | "never" | "unavailable";
+    design_hash: string | null;
+    [key: string]: unknown;
+  };
+  files: SignedDesignFile[];
+  packages: string[];
+  missing: string[];
+  form_rules: unknown[];
+}
+
 export class VibeMapClient {
   private config: VibeConfig;
 
@@ -931,6 +952,32 @@ export class VibeMapClient {
         include: includeSource ? "source" : undefined,
       })}`
     );
+  }
+
+  /** The design a person signed off for a page. `files` is empty unless it is signed right now. */
+  async getSignedDesign(pageId: string): Promise<SignedDesign> {
+    return this.request<SignedDesign>(`/api/mcp/page-design/${pageId}`);
+  }
+
+  /** Compare built files with the signed design. The files are compared, never stored. */
+  async checkDesign(
+    pageId: string,
+    input: {
+      designHash: string;
+      files: { key: string; path: string; source: string }[];
+      criterionIds?: string[];
+      gitSha?: string;
+    }
+  ): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>(`/api/mcp/page-design/${pageId}/check`, {
+      method: "POST",
+      body: JSON.stringify({
+        design_hash: input.designHash,
+        files: input.files,
+        criterion_ids: input.criterionIds,
+        git_sha: input.gitSha,
+      }),
+    });
   }
 
   /** Claim every claimable criterion of a story; the response embeds a context pack for each. */

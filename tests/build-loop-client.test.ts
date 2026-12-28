@@ -272,3 +272,15 @@ describe("proposeSpecChange", () => {
     });
   });
 });
+
+describe("the signed page design", () => {
+  it("reads the design and posts the check in the shape the backend expects", async () => {
+    const read = capture("get", "/api/mcp/page-design/p1");
+    await client.getSignedDesign("p1");
+    expect(read.method).toBe("GET");
+    const seen = capture("post", "/api/mcp/page-design/p1/check");
+    const files = [{ key: "page", path: "a.tsx", source: "x" }];
+    await client.checkDesign("p1", { designHash: "h", files, criterionIds: ["c1"] });
+    expect(seen.body).toEqual({ design_hash: "h", files, criterion_ids: ["c1"] });
+  });
+});

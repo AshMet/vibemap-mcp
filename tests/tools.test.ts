@@ -124,6 +124,8 @@ describe("MCP Tools", () => {
     "vibemap_get_analytics_plan",
     "vibemap_list_changesets",
     "vibemap_get_page_source",
+    "vibemap_get_signed_design",
+    "vibemap_check_design",
     "vibemap_create_persona",
     "vibemap_create_page",
     "vibemap_create_schema",

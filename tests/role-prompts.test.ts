@@ -137,4 +137,12 @@ describe("what each role states", () => {
     expect(b).toMatch(/You may add behaviour only/);
     expect(b).toMatch(/never change layout, markup structure, classes or design tokens/);
   });
+
+  it("only a signed-off design is called one", () => {
+    const b = body("vibemap-frontend");
+    expect(b).not.toMatch(/approved (page )?design/);
+    expect(b).toMatch(/`vibemap_get_signed_design` to put the design a person signed off/);
+    expect(b).toMatch(/current design, which nobody has signed off/);
+    expect(body("vibemap-qa")).toMatch(/run `vibemap_check_design` yourself/);
+  });
 });

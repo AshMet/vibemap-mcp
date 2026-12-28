@@ -144,7 +144,7 @@ export const TOOL_DEFINITIONS: Tool[] = [
   {
     name: "vibemap_get_page_source",
     description:
-      "Retrieve a VibeMap page's generated source code so you can pull it straight into a repo. Returns the page's own source_code plus the source_code of each of its sections. Use this to export a generated page into your codebase instead of copy-pasting.",
+      "Retrieve a VibeMap page's generated source code so you can pull it straight into a repo. Returns the page's own source_code plus the source_code of each of its sections. Use this to export a generated page into your codebase instead of copy-pasting. This is the page as it is now, which nobody may have approved: when a page's `design.state` is `signed`, build from vibemap_get_signed_design instead.",
     annotations: { readOnlyHint: true, destructiveHint: false },
     inputSchema: {
       type: "object",
@@ -153,6 +153,64 @@ export const TOOL_DEFINITIONS: Tool[] = [
         pageId: { type: "string", description: "The page ID to export" },
       },
       required: ["projectId", "pageId"],
+    },
+  },
+  {
+    name: "vibemap_get_signed_design",
+    description:
+      "Put the page design a person signed off into your repository, exactly as it was signed. Writes the page, its sections, the shared header, sidebar and footer, the colour theme and the UI components they import, and returns where each file went, the npm packages they need and the page's current form rules. A file that already exists is never replaced: it is listed under `kept` with the signed version, for you to reconcile. Works only while the design is signed (`design.state` is `signed` in the criterion context); otherwise nothing is written and `design` says why. Then import the page file from the page's route, import the theme file after your global styles, and add behaviour only: do not change layout, markup, classes, wording or colours. Check your work with vibemap_check_design. Sends no file contents to VibeMap.",
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    inputSchema: {
+      type: "object",
+      properties: {
+        pageId: { type: "string", description: "The page ID (UUID)" },
+        localPath: {
+          type: "string",
+          description:
+            "Absolute path to the application's folder; defaults to the directory the server runs in",
+        },
+        write: {
+          type: "boolean",
+          default: true,
+          description: "false returns the files' contents and writes nothing",
+        },
+      },
+      required: ["pageId"],
+    },
+  },
+  {
+    name: "vibemap_check_design",
+    description:
+      "Compare the page you built with the design a person signed off. Reads the page's UI files from your repository, sends them to VibeMap to compare (they are not stored) and returns each difference in structure, classes, inline styles, wording and theme colours, plus what it could not check. Added behaviour (handlers, data, loading, empty and error states) is not a difference. Run it before vibemap_submit_for_review with the criterion IDs you are building: the result is recorded on them, and a criterion whose latest check found differences cannot be submitted. If the spec needs something the design does not have, ask with vibemap_ask_user instead of changing the design.",
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    inputSchema: {
+      type: "object",
+      properties: {
+        pageId: { type: "string", description: "The page ID (UUID)" },
+        localPath: {
+          type: "string",
+          description:
+            "Absolute path to the application's folder; defaults to the directory the server runs in",
+        },
+        routeFile: {
+          type: "string",
+          description:
+            "The file the framework renders for this page, relative to localPath. Defaults to app/<path>/page.tsx; give it when you use a route group or another router",
+        },
+        files: {
+          type: "object",
+          additionalProperties: { type: "string" },
+          description:
+            "Only for files you moved: the file's `key` from vibemap_get_signed_design to its new path, relative to localPath",
+        },
+        criterionIds: {
+          type: "array",
+          items: { type: "string" },
+          description: "The criteria you are building on this page; the result is recorded on them",
+        },
+        gitSha: { type: "string", description: "7+ char commit SHA of the work" },
+      },
+      required: ["pageId"],
     },
   },
 
