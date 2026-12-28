@@ -144,7 +144,7 @@ async function getSignedDesign(client: DesignClient, args: unknown) {
       ? {
           kept,
           kept_note:
-            "These files already existed with other contents, so they were left alone. For a page, section, header, sidebar, footer or theme file, bring yours in line with signed_source and keep any behaviour you added. For a support file (components/ui, components/studio), the project's own version may look different from the one the design was signed with: compare them.",
+            "These files already existed with other contents, so they were left alone. For a page, section, header, sidebar, footer or theme file, bring yours in line with signed_source and keep any behaviour you added. If another page uses a different header, sidebar or footer under the same name, save this one under a new name and give vibemap_check_design its path with files. For a support file (components/ui, components/studio), the project's own version may look different from the one the design was signed with: compare them.",
         }
       : {}),
   });
