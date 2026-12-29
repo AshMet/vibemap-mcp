@@ -202,10 +202,8 @@ async function checkDesign(client: DesignClient, args: unknown) {
     ...report,
     not_checked: [
       ...notChecked,
-      ...(tailwind && tailwind !== DESIGN_TAILWIND
-        ? [
-            `This project uses Tailwind ${tailwind} and the design was made for Tailwind ${DESIGN_TAILWIND}: spacing between a label and its field, field backgrounds and small shadows can differ by a few pixels. Compare the page on screen.`,
-          ]
+      ...(tailwind && signed.tailwind && tailwind !== signed.tailwind
+        ? [tailwindNote(tailwind, signed.tailwind)]
         : []),
       ...support.map((p) => `${p} is missing or differs from the one the design was signed with`),
     ],
@@ -222,8 +220,13 @@ export function defaultRouteFile(prefix: string, pagePath: string | null): strin
   return `${prefix}${["app", ...parts, "page.tsx"].join("/")}`;
 }
 
-/** The version the signed files are written for: the one VibeMap's own export uses. */
-const DESIGN_TAILWIND = 3;
+/** What to look at on screen when the repository and the design are on different versions. */
+function tailwindNote(project: number, design: number): string {
+  const versions = `This project uses Tailwind ${project} and the design was made for Tailwind ${design}`;
+  return project < design
+    ? `${versions}: class names that are new in ${design} draw nothing, and its theme file needs ${design}. Compare the page on screen, or ask the user whether to upgrade.`
+    : `${versions}: spacing between a label and its field, field backgrounds and small shadows can differ by a few pixels. Compare the page on screen.`;
+}
 
 function tailwindMajor(root: string): number | null {
   try {

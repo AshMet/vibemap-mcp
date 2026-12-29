@@ -23,6 +23,7 @@ const signed = () => ({
     file("theme", "theme", "app/vibemap-theme.css", ":root{}"),
     file("support:b", "support", "components/ui/button.tsx", "signed button"),
   ],
+  tailwind: 3,
   packages: ["lucide-react"],
   missing: [],
   form_rules: [{ section_id: "s1" }],
@@ -228,6 +229,13 @@ describe("the files around the page", () => {
     expect((await check()).not_checked.join()).toContain("uses Tailwind 4");
     put("package.json", '{"dependencies":{"tailwindcss":"3.4.1"}}');
     expect((await check()).not_checked.join()).not.toContain("uses Tailwind");
+  });
+
+  it("warns the other way round when the design is the newer one", async () => {
+    client.getSignedDesign.mockResolvedValue({ ...signed(), tailwind: 4 });
+    await get();
+    put("package.json", '{"dependencies":{"tailwindcss":"3.4.1"}}');
+    expect((await check()).not_checked.join()).toContain("its theme file needs 4");
   });
 });
 

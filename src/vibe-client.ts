@@ -413,6 +413,8 @@ export interface SignedDesign {
     [key: string]: unknown;
   };
   files: SignedDesignFile[];
+  /** The Tailwind major version the files are written for. */
+  tailwind?: number;
   packages: string[];
   missing: string[];
   form_rules: unknown[];
