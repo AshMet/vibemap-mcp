@@ -205,6 +205,15 @@ describe("the files around the page", () => {
     expect(sent().sort()).toEqual(["around:app/globals.css", "around:components/shell/index.tsx"]);
   });
 
+  it("sends the file that loads a font, even when it shows no part of the design", async () => {
+    await get();
+    put("app/dives/[id]/page.tsx", 'import P from "@/components/sections/dives/PageDesign";');
+    put("app/dives/layout.tsx", 'import "../vibemap-theme.css";');
+    put("app/layout.tsx", 'import { Geist } from "next/font/google";');
+    await check();
+    expect(sent().sort()).toEqual(["around:app/dives/layout.tsx", "around:app/layout.tsx"]);
+  });
+
   it("does not follow an import out of the repository", async () => {
     await get();
     fs.writeFileSync(path.join(outside, "x.tsx"), 'import "./vibemap-theme.css"');

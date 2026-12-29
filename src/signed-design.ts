@@ -238,16 +238,19 @@ function tailwindMajor(root: string): number | null {
 
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*|@import\s+(?:url\(\s*)?)["']([^"'\n]+)["']/g;
 const MAX_AROUND = 150;
+/** Every usual way an app loads a font; the server decides whether it is the design's font. */
+const FONT_LOADING = /next\/font|fonts\.googleapis\.com|@font-face|@fontsource|geist\/font/;
 
 /**
- * The files the page's route is drawn with that import a part of the design: the route, its
- * layouts, and what those import, followed inside the repository. Shows the check that the header
- * is on the page and the theme is loaded, however the app is put together.
+ * The files the page's route is drawn with that import a part of the design or load a font: the
+ * route, its layouts, and what those import, followed inside the repository. Shows the check that
+ * the header is on the page and the theme and its fonts are loaded, however the app is put together.
  */
 export function filesAround(root: string, route: string, design: readonly string[]) {
-  const queue: string[] = [route];
+  // index.html is where an app without a server loads its fonts.
+  const queue: string[] = [route, "index.html"];
   for (let dir = path.posix.dirname(route); dir !== "."; dir = path.posix.dirname(dir)) {
-    for (const name of ["layout", "template", "_app", "_layout", "main", "App"]) {
+    for (const name of ["layout", "template", "_app", "_document", "_layout", "main", "App"]) {
       for (const ext of ["tsx", "jsx", "ts", "js"]) queue.push(`${dir}/${name}.${ext}`);
     }
   }
@@ -262,13 +265,13 @@ export function filesAround(root: string, route: string, design: readonly string
     seen.add(file);
     let source: string | null = null;
     try {
-      source = readUiFile(root, file, /\.(tsx|ts|jsx|js|css)$/);
+      source = readUiFile(root, file, /\.(tsx|ts|jsx|js|css|html)$/);
     } catch {
       // Outside the repository, too large or not a file: nothing to follow.
     }
     if (source === null) continue;
     read++;
-    let uses = false;
+    let uses = FONT_LOADING.test(source);
     for (const [, spec] of source.matchAll(IMPORT)) {
       const base = /^(?:@|~)\//.test(spec)
         ? prefix + spec.slice(2)
