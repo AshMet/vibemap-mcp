@@ -233,8 +233,9 @@ describe("the files around the page", () => {
 
   it("warns the other way round when the design is the newer one", async () => {
     client.getSignedDesign.mockResolvedValue({ ...signed(), tailwind: 4 });
-    await get();
+    expect(await get()).not.toHaveProperty("tailwind_note");
     put("package.json", '{"dependencies":{"tailwindcss":"3.4.1"}}');
+    expect((await get()).tailwind_note).toContain("its theme file needs 4");
     expect((await check()).not_checked.join()).toContain("its theme file needs 4");
   });
 });

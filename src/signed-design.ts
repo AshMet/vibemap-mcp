@@ -100,7 +100,13 @@ async function getSignedDesign(client: DesignClient, args: unknown) {
   const root = resolveRepoDir(localPath);
   const signed = await client.getSignedDesign(pageId);
   const prefix = sourcePrefix(root);
-  const { files, ...rest } = signed;
+  const { files, ...design } = signed;
+  // Said before anything is built on the files, not only once they are checked.
+  const project = tailwindMajor(root);
+  const rest =
+    files.length > 0 && project && signed.tailwind && project !== signed.tailwind
+      ? { ...design, tailwind_note: tailwindNote(project, signed.tailwind) }
+      : design;
 
   // Every path is checked before the first file is written.
   const placed = files.map((f) => {
